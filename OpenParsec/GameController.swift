@@ -2,7 +2,26 @@ import UIKit
 import GameController
 import ParsecSDK
 
+// Parsec takes whole steps. Slow movement is made of fractions, so what does not fit in this step
+// is kept for the next one instead of being dropped.
+struct WholeSteps {
+	private var x: Float = 0, y: Float = 0
+
+	mutating func take(_ dx: Float, _ dy: Float) -> (x: Int32, y: Int32)? {
+		guard dx.isFinite, dy.isFinite else { return nil }
+		x += dx
+		y += dy
+		let step = (x: Int32(x), y: Int32(y))
+		x -= Float(step.x)
+		y -= Float(step.y)
+		return step.x == 0 && step.y == 0 ? nil : step
+	}
+}
+
 class GamepadController {
+	// Trackpad scrolling can reach the app twice: as a gesture and through GCMouse.
+	static var lastTrackpadScroll: CFTimeInterval = 0
+	private static var trackpadScrolling: Bool { CACurrentMediaTime() - lastTrackpadScroll < 0.25 }
 
     private let maximumControllerCount: Int = 1
     private(set) var controllers = Set<GCController>()
@@ -114,11 +133,14 @@ class GamepadController {
 					CParsec.sendMouseClickMessage(target, pressed)
 				}
 			}
-			mouse.mouseInput?.mouseMovedHandler={(_: GCMouseInput, v: Float, v2: Float) in
-				CParsec.sendMouseDelta(Int32(v/1.25 * Float(SettingsHandler.mouseSensitivity)), Int32(-v2/1.25 * Float(SettingsHandler.mouseSensitivity)))
-				}
+			var motion = WholeSteps()
+			mouse.mouseInput?.mouseMovedHandler = { (_: GCMouseInput, dx: Float, dy: Float) in
+				let speed = Float(SettingsHandler.mouseSensitivity) / 1.25
+				if let step = motion.take(dx * speed, -dy * speed) { CParsec.sendMouseDelta(step.x, step.y) }
+			}
 			var accumulatedScrollX: Float = 0
 			mouse.mouseInput?.scroll.yAxis.valueChangedHandler = {(_: GCControllerAxisInput, value: Float) in
+				guard !Self.trackpadScrolling else { return }
 				accumulatedScrollX += SettingsHandler.reverseScrollDirection ? -value : value
 				let wheelX = Int32(accumulatedScrollX)
 				accumulatedScrollX -= Float(wheelX)
@@ -128,6 +150,7 @@ class GamepadController {
 			}
 			var accumulatedScrollY: Float = 0
 			mouse.mouseInput?.scroll.xAxis.valueChangedHandler = {(_: GCControllerAxisInput, value: Float) in
+				guard !Self.trackpadScrolling else { return }
 				accumulatedScrollY += SettingsHandler.reverseScrollDirection ? -value : value
 				let wheelY = Int32(accumulatedScrollY)
 				accumulatedScrollY -= Float(wheelY)

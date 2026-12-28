@@ -1,5 +1,6 @@
 import UIKit
 import LocalAuthentication
+import SwiftUI
 
 // Covers the app while it is in the background, so the snapshot iOS keeps for the app switcher
 // never holds the remote desktop. With App Lock on, the cover stays until Face ID, Touch ID or
@@ -155,7 +156,7 @@ private final class CoverViewController: UIViewController {
 
 	override func viewDidLoad() {
 		super.viewDidLoad()
-		view.backgroundColor = UIColor(named: "BackgroundGray") ?? .black
+		view.backgroundColor = .black
 
 		let icon = UIImageView(image: UIImage(named: "IconTransparent"))
 		icon.contentMode = .scaleAspectFit
@@ -173,6 +174,8 @@ private final class CoverViewController: UIViewController {
 			configuration.title = localizedString("Unlock")
 			configuration.image = UIImage(systemName: "lock.fill")
 			configuration.imagePadding = 8
+			configuration.baseBackgroundColor = UIColor(.accentFill)
+			configuration.baseForegroundColor = .white
 			let button = UIButton(configuration: configuration, primaryAction: UIAction { [weak self] _ in self?.unlock?() })
 			stack.addArrangedSubview(button)
 		}

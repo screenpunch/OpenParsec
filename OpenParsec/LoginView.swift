@@ -7,127 +7,119 @@ struct LoginView: View {
 	@State var inputEmail: String = ""
 	@State var inputPassword: String = ""
 	@State var inputTFA: String = ""
-	@State var isTFAOn: Bool = false
 	@State private var presentTFAAlert = false
 	@State var isLoading: Bool = false
 	@State var showAlert: Bool = false
 	@State var alertText: String = ""
+
+	private enum Field { case email, password, code }
+	@FocusState private var focus: Field?
 
 	init(_ controller: ContentView?) {
 		self.controller = controller
 	}
 
 	var body: some View {
-		ZStack {
-			// Background
-			Rectangle()
-				.fill(Color("BackgroundGray"))
-				.edgesIgnoringSafeArea(.all)
-
-			// Login controls
-			VStack(spacing: 8) {
-				HStack(spacing: 2) {
+		ScrollView {
+			VStack(spacing: 28) {
+				VStack(spacing: 12) {
 					Image("IconTransparent")
 						.resizable()
-						.aspectRatio(contentMode: .fit)
-					Image("LogoShadow")
-						.resizable()
-						.aspectRatio(contentMode: .fit)
-						.padding([.top, .bottom, .trailing])
+						.scaledToFit()
+						.frame(width: 88, height: 88)
+						.accessibilityHidden(true)
+					Text(presentTFAAlert ? "Enter your code" : "Sign in to Parsec")
+						.font(.title.bold())
+					Text(presentTFAAlert
+						? "Open your authenticator app and type the 6-digit code for Parsec."
+						: "Use your Parsec account to see your computers.")
+						.foregroundStyle(.secondary)
 				}
-				.frame(height: 80)
-				TextField("Email", text: $inputEmail)
-					.padding()
-					.background(Rectangle().fill(Color("BackgroundField")))
-					.cornerRadius(8)
-					.disableAutocorrection(true)
-					.autocapitalization(/*@START_MENU_TOKEN@*/.none/*@END_MENU_TOKEN@*/)
-					.keyboardType(.emailAddress)
-					.textContentType(.emailAddress)
-				SecureField("Password", text: $inputPassword, onCommit: { authenticate() })
-					.padding()
-					.background(Rectangle().fill(Color("BackgroundField")))
-					.cornerRadius(8)
-					.disableAutocorrection(true)
-					.autocapitalization(/*@START_MENU_TOKEN@*/.none/*@END_MENU_TOKEN@*/)
-					.textContentType(.password)
-				Button(action: {authenticate()}) {
-					ZStack {
-						Rectangle()
-							.fill(Color("AccentColor"))
-							.cornerRadius(8)
-						Text("Login")
-							.foregroundColor(.white)
-					}
-					.frame(height: 54)
-				}
+				.multilineTextAlignment(.center)
+				if presentTFAAlert { codeForm } else { accountForm }
 			}
-
-			.padding()
-			.frame(maxWidth: 400)
-			.disabled(isLoading) // Disable when loading
-
-			// Loading elements
-			if isLoading || presentTFAAlert {
-				ZStack {
-					Rectangle() // Darken background
-						.fill(Color.black)
-						.opacity(0.5)
-						.edgesIgnoringSafeArea(.all)
-					VStack {
-						if isLoading {
-							ActivityIndicator(isAnimating: $isLoading, style: .large, tint: .white)
-							 .padding()
-						 Text("Loading...")
-							 .multilineTextAlignment(.center)
-						} else if presentTFAAlert {
-							Text("Please enter your 2FA code from your authenticator app")
-								.multilineTextAlignment(.center)
-							SecureField("2FA Code", text: $inputTFA)
-								.padding()
-								.background(Rectangle().fill(Color("BackgroundField")))
-								.foregroundColor(Color("Foreground"))
-								.cornerRadius(8)
-								.disableAutocorrection(true)
-								.autocapitalization(/*@START_MENU_TOKEN@*/.none/*@END_MENU_TOKEN@*/)
-								.textContentType(.oneTimeCode)
-							HStack {
-								Button(action: {presentTFAAlert = false}) {
-									ZStack {
-										Rectangle()
-											.fill(Color("BackgroundButton"))
-											.cornerRadius(8)
-										Text("Cancel")
-											.foregroundColor(Color("Foreground"))
-									}
-									.frame(height: 54)
-								}
-								Button(action: {authenticate(inputTFA)}) {
-									ZStack {
-										Rectangle()
-											.fill(Color("AccentColor"))
-											.cornerRadius(8)
-										Text("Enter")
-											.foregroundColor(.white)
-									}
-									.frame(height: 54)
-								}
-							}
-						}
-					}
-					.padding()
-					.background(Rectangle().fill(Color("BackgroundPrompt")))
-					.cornerRadius(8)
-					.padding()
-				}
-			}
+			.disabled(isLoading)
+			.padding(24)
+			.frame(maxWidth: 440)
+			.frame(maxWidth: .infinity)
+			.containerRelativeFrame(.vertical) { height, _ in height }
 		}
-		.foregroundColor(Color("Foreground"))
-		.alert(isPresented: $showAlert) {
-			Alert(title: Text("Login Failed"), message: Text(alertText))
+		.scrollBounceBehavior(.basedOnSize)
+		.scrollDismissesKeyboard(.interactively)
+		.background(Color(.systemBackground))
+		.alert("Login Failed", isPresented: $showAlert) {
+			Button("OK", role: .cancel) { }
+		} message: {
+			Text(alertText)
 		}
 		.onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in retryRestore() }
 		.onReceive(NotificationCenter.default.publisher(for: UIApplication.protectedDataDidBecomeAvailableNotification)) { _ in retryRestore() }
+	}
+
+	private var accountForm: some View {
+		VStack(spacing: 20) {
+			VStack(spacing: 0) {
+				TextField("Email", text: $inputEmail)
+					.keyboardType(.emailAddress)
+					.textContentType(.username)
+					.focused($focus, equals: .email)
+					.submitLabel(.next)
+					.onSubmit { focus = .password }
+					.padding(16)
+				Divider().padding(.leading, 16)
+				SecureField("Password", text: $inputPassword)
+					.textContentType(.password)
+					.focused($focus, equals: .password)
+					.submitLabel(.go)
+					.onSubmit { signIn() }
+					.padding(16)
+			}
+			.autocorrectionDisabled()
+			.textInputAutocapitalization(.never)
+			.background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 14, style: .continuous))
+			submitButton("Sign In", ready: !inputEmail.isEmpty && !inputPassword.isEmpty, action: signIn)
+		}
+	}
+
+	private var codeForm: some View {
+		VStack(spacing: 20) {
+			TextField("Code", text: $inputTFA)
+				// On iPad the number pad is a popover that hides the instructions.
+				.keyboardType(UIDevice.current.userInterfaceIdiom == .pad ? .numbersAndPunctuation : .numberPad)
+				.textContentType(.oneTimeCode)
+				.autocorrectionDisabled()
+				.font(.title2.monospacedDigit())
+				.multilineTextAlignment(.center)
+				.focused($focus, equals: .code)
+				.onChange(of: inputTFA) { _, code in
+					if code.count == 6, code.allSatisfy(\.isNumber), !isLoading { authenticate(code) }
+				}
+				.padding(14)
+				.background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 14, style: .continuous))
+				.onAppear { focus = .code }
+			submitButton("Continue", ready: !inputTFA.isEmpty) { authenticate(inputTFA) }
+			Button("Back") {
+				inputTFA = ""
+				presentTFAAlert = false
+			}
+		}
+	}
+
+	private func submitButton(_ title: LocalizedStringKey, ready: Bool, action: @escaping () -> Void) -> some View {
+		Button(action: action) {
+			Group {
+				if isLoading { ProgressView().tint(.white) } else { Text(title).bold() }
+			}
+			.frame(maxWidth: .infinity)
+		}
+		.primaryActionStyle()
+		.disabled(!ready)
+	}
+
+	private func signIn() {
+		guard !inputEmail.isEmpty, !inputPassword.isEmpty else { return }
+		focus = nil
+		authenticate()
 	}
 
 	func retryRestore() {
@@ -208,6 +200,12 @@ struct LoginView: View {
 						let json = try? JSONSerialization.jsonObject(with: data, options: [])
 						if let dict = json as? [String: Any], let isTFARequired = dict["tfa_required"] as? Bool {
 							if isTFARequired {
+								if presentTFAAlert {
+									// Parsec asks for a code again instead of saying that this one was wrong.
+									inputTFA = ""
+									alertText = localizedString("That code didn't work. Try the next one.")
+									showAlert = true
+								}
 								presentTFAAlert = true
 							} else {
 								alertText = localizedFormat("Error: %@", info.error)

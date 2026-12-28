@@ -171,3 +171,10 @@ extension ParsecStatus {
 		}
 	}
 }
+
+extension UIScreen {
+	// The screen the app is on. UIScreen.main stays the built-in one when the window is on a monitor.
+	static var app: UIScreen {
+		UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first ?? .main
+	}
+}

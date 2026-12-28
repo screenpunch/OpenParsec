@@ -102,8 +102,13 @@ enum ParsecResolution: String, CaseIterable, Hashable {
 		}
 	}
 
-	var desc: String {
-		return NSLocalizedString(rawValue, comment: "")
+	// rawValue is what gets saved, so the labels are kept apart from it.
+	var title: String {
+		switch self {
+		case .host: return "Computer's own"
+		case .client: return "Match this device"
+		default: return rawValue.replacingOccurrences(of: "x", with: " × ")
+		}
 	}
 
 	static var resolutions: [ParsecResolution] {
@@ -111,6 +116,10 @@ enum ParsecResolution: String, CaseIterable, Hashable {
 	}
 
 	static var bitrates = [3, 5, 7, 10, 15, 20, 25, 30, 35, 40, 45, 50]
+
+	static var bitrateOptions: [(String, Int)] {
+		[("Computer's default", 0)] + bitrates.map { (localizedFormat("%d Mbps", $0), $0) }
+	}
 
 	static func updateClientResolution(width: Int, height: Int) {
 		clientSize = (width, height)

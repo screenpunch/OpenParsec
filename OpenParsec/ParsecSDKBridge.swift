@@ -33,20 +33,52 @@ final class DiagnosticReports: NSObject, MXMetricManagerSubscriber {
 final class ConnectionLog: ObservableObject {
 	static let shared = ConnectionLog()
 
+	// An entry split into the parts the on-screen log puts in columns.
+	struct Line: Identifiable, Equatable {
+		let id: Int
+		let source: String
+		let message: String
+		let isProblem: Bool
+		var time = ""
+		var count = 1
+
+		init(id: Int, text: String) {
+			self.id = id
+			var source = ""
+			var message = Substring(text)
+			// "sdk [I] message" from the SDK, "[connect] message" from the app.
+			if message.hasPrefix("sdk [") {
+				source = "SDK"
+				message = message.dropFirst(4)
+			}
+			if message.hasPrefix("["), let end = message.firstIndex(of: "]") {
+				let tag = message[message.index(after: message.startIndex)..<end]
+				if source.isEmpty { source = tag == "pip" ? "PiP" : tag.capitalized }
+				message = message[message.index(after: end)...]
+			}
+			self.source = source
+			self.message = message.trimmingCharacters(in: .whitespacesAndNewlines)
+			isProblem = text.range(of: Self.problems, options: [.regularExpression, .caseInsensitive]) != nil
+		}
+
+		private static let problems = #"\b(errors?|fail(ed|ure)?|could not|gave up|lost|refused|denied|time(d )?out|no network)\b|(=|status|result|code|error) -\d|HTTP [45]\d\d"#
+	}
+
 	private struct Entry {
 		var at: Date
 		let text: String
-		var count: Int
+		var line: Line
 	}
 
-	@Published private(set) var lines: [String] = []
+	@Published private(set) var lines: [Line] = []
+	private var nextID = 0
 	private var entries: [Entry] = []
 	private let lock = NSLock()
 	private var pending: [(at: Date, text: String)] = []
 	private var flushScheduled = false
 	private let clock: DateFormatter = {
 		let f = DateFormatter()
-		f.dateFormat = "HH:mm:ss.S"
+		f.dateFormat = "HH:mm:ss"
 		return f
 	}()
 
@@ -69,23 +101,25 @@ final class ConnectionLog: ObservableObject {
 		lock.unlock()
 		for item in fresh {
 			if let last = entries.indices.last, entries[last].text == item.text {
-				entries[last].count += 1
+				entries[last].line.count += 1
 				entries[last].at = item.at
 			} else {
-				entries.append(Entry(at: item.at, text: item.text, count: 1))
+				entries.append(Entry(at: item.at, text: item.text, line: Line(id: nextID, text: item.text)))
+				nextID += 1
 			}
+			entries[entries.count - 1].line.time = clock.string(from: item.at)
 		}
 		if entries.count > 200 {
 			entries.removeFirst(entries.count - 200)
 		}
-		lines = entries.map { "\(clock.string(from: $0.at)) \($0.text)\($0.count > 1 ? " x\($0.count)" : "")" }
+		lines = entries.map(\.line).filter { !$0.message.isEmpty }
 	}
 
 	func export(header: String) -> String {
 		let stamp = DateFormatter()
 		stamp.locale = Locale(identifier: "en_US_POSIX")
 		stamp.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
-		let body = entries.map { "[\(stamp.string(from: $0.at))] \($0.text)\($0.count > 1 ? " x\($0.count)" : "")" }
+		let body = entries.map { "[\(stamp.string(from: $0.at))] \($0.text)\($0.line.count > 1 ? " x\($0.line.count)" : "")" }
 		return ([header, ""] + body).joined(separator: "\n") + "\n"
 	}
 }
@@ -840,8 +874,8 @@ class ParsecSDKBridge: ParsecService {
 			}
 		}
 
-		DispatchQueue.global().async(execute: audio)
-		DispatchQueue.global().async(execute: event)
+		DispatchQueue.global(qos: .userInteractive).async(execute: audio)
+		DispatchQueue.global(qos: .userInitiated).async(execute: event)
 	}
 
 	func sendUserData(type: ParsecUserDataType, message: Data) {

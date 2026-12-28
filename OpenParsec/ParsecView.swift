@@ -6,8 +6,7 @@ import Combine
 
 struct ParsecStatusBar: View {
 	@Binding var showMenu: Bool
-	@State var metricInfo: String = "Loading..."
-	@State var renderInfo = ""
+	@ObservedObject private var stats = StreamStats.shared
 	@Binding var showDCAlert: Bool
 	@Binding var DCAlertText: String
 	@Binding var isReconnecting: Bool
@@ -36,27 +35,14 @@ struct ParsecStatusBar: View {
 	}
 
 	var body: some View {
-		// Overlay elements
-		if showMenu || SettingsHandler.alwaysShowStatus {
-			VStack {
-				Text(metricInfo)
-					.frame(minWidth: 200, maxWidth: .infinity, maxHeight: 20)
-					.multilineTextAlignment(.leading)
-					.font(.system(size: 10))
-					.lineSpacing(20)
-					.lineLimit(nil)
-				if !renderInfo.isEmpty {
-					Text(renderInfo)
-						.frame(minWidth: 200, maxWidth: .infinity, maxHeight: 20)
-						.font(.system(size: 10))
-				}
-			}
-			.background(Rectangle().fill(Color("BackgroundPrompt").opacity(0.75)))
-			.foregroundColor(Color("Foreground"))
-			.frame(maxHeight: .infinity, alignment: .top)
-			.zIndex(1)
-			.edgesIgnoringSafeArea(.all)
-
+		if SettingsHandler.alwaysShowStatus, !showMenu {
+			StreamStatsBar(stats: stats)
+				// Beside the floating buttons, which take the top left corner.
+				.padding(.leading, SettingsHandler.koreanKeyboard ? 176 : 128)
+				.padding([.top, .trailing], 12)
+				.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+				.allowsHitTesting(false)
+				.zIndex(1)
 		}
 		EmptyView()
 			.onReceive(timer) { _ in
@@ -73,7 +59,7 @@ struct ParsecStatusBar: View {
 		case .critical: states.append(localizedString("Very Hot"))
 		default: break
 		}
-		return states.isEmpty ? "" : "    " + states.joined(separator: "    ")
+		return states.joined(separator: ", ")
 	}
 
 	func holdFrame(_ hold: Bool) {
@@ -260,7 +246,7 @@ struct ParsecStatusBar: View {
 				ParsecView.getHostUserData()
 				// SDK forgets stream dims on reconnect, re-send them so the frame fills not corners
 				if let vc = parsecViewController {
-					CParsec.setFrame(vc.view.bounds.width, vc.view.bounds.height, UIScreen.main.scale)
+					CParsec.setFrame(vc.view.bounds.width, vc.view.bounds.height, vc.displayScale)
 				}
 			}
 			if CParsec.runningRenderer != .metal || CACurrentMediaTime() - liveSince! > 6 {
@@ -269,21 +255,22 @@ struct ParsecStatusBar: View {
 		}
 
 		if showMenu || SettingsHandler.alwaysShowStatus {
-			let str = String.fromBuffer(&pcs.decoder.0.name.0, length: 16).trimmingCharacters(in: CharacterSet(charactersIn: "\0"))
-			let stats = pcs.`self`.metrics.0
-			var parts = [
-				localizedFormat("Decode %@ ms", String(format: "%.2f", stats.decodeLatency)),
-				localizedFormat("Encode %@ ms", String(format: "%.2f", stats.encodeLatency)),
-				localizedFormat("Network %@ ms (%@)", String(format: "%.2f", stats.networkLatency), NetworkWatcher.shared.interfaceDescription),
-				localizedFormat("Bitrate %@ Mbps", String(format: "%.2f", stats.bitrate)),
-				localizedFormat("Queue %@", String(stats.queuedFrames)),
-				localizedFormat("Draw %@ fps (%@)", String(format: "%.0f", CParsec.drawRate), CParsec.rendererName),
-				localizedFormat("%@x%@ %@ %@", String(pcs.decoder.0.width), String(pcs.decoder.0.height), localizedString(pcs.decoder.0.h265 ? "H265" : "H264"), localizedString(pcs.decoder.0.color444 ? "4:4:4" : "4:2:0"))
-			]
-			if DataManager.model.encoderFPS > 0 { parts.append(localizedFormat("Host %@ fps", String(DataManager.model.encoderFPS))) }
-			if !str.isEmpty { parts.append(str) }
-			metricInfo = parts.joined(separator: "    ") + (deviceState.isEmpty ? "" : "    " + deviceState.trimmingCharacters(in: .whitespaces))
-			renderInfo = SettingsHandler.showRenderStats && CParsec.runningRenderer == .metal ? CParsec.renderStats : ""
+			let decoder = String.fromBuffer(&pcs.decoder.0.name.0, length: 16).trimmingCharacters(in: CharacterSet(charactersIn: "\0"))
+			let metrics = pcs.`self`.metrics.0
+			stats.sample = StreamStats.Sample(
+				network: metrics.networkLatency,
+				decode: metrics.decodeLatency,
+				encode: metrics.encodeLatency,
+				bitrate: metrics.bitrate,
+				queued: Int(metrics.queuedFrames),
+				drawRate: CParsec.drawRate,
+				hostRate: DataManager.model.encoderFPS,
+				width: Int(pcs.decoder.0.width),
+				height: Int(pcs.decoder.0.height),
+				format: (pcs.decoder.0.h265 ? "H.265" : "H.264") + (pcs.decoder.0.color444 ? " 4:4:4" : ""),
+				path: [NetworkWatcher.shared.interfaceDescription, decoder, CParsec.rendererName].filter { !$0.isEmpty }.joined(separator: ", "),
+				warning: deviceState)
+			stats.render = SettingsHandler.showRenderStats && CParsec.runningRenderer == .metal ? CParsec.renderStats : ""
 		}
 	}
 
@@ -300,20 +287,11 @@ class ParsecSession: ObservableObject {
     }
 }
 
-struct MenuRowsHeightKey: PreferenceKey {
-	static let defaultValue: CGFloat = 0
-
-	static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
-		value = max(value, nextValue())
-	}
-}
-
 struct ParsecView: View {
 	var controller: ContentView?
 
 	@State var showDCAlert: Bool = false
 	@State var DCAlertText: String = "Disconnected (reason unknown)"
-	@State var metricInfo: String = "Loading..."
 
 	@State var hideOverlay: Bool = false
 	@State var hideKeyboardButton: Bool = false
@@ -322,13 +300,11 @@ struct ParsecView: View {
 	@AppStorage("keyboardPanHintShown") var keyboardPanHintShown: Bool = false
 	@State var hint: String?
 	@State var showMenu: Bool = false
-	@State var menuRowsHeight: CGFloat = 0
-	@ScaledMetric var menuWidth: CGFloat = 230
+	@Namespace var glass
 	@AppStorage("menuSwipeHintShown") var menuSwipeHintShown: Bool = false
 
 	@State var showKeyboard: Bool = false
 	@State var zoomEnabled: Bool = false
-	@Environment(\.verticalSizeClass) var verticalSizeClass
 
 	@State var muted: Bool = false
 	@State var preferH265: Bool = true
@@ -342,9 +318,6 @@ struct ParsecView: View {
 	@State var bitrateAtOpen: Int = 0
 	@State var waitingForNetwork: Bool = false
 	@State var waitingForStream: Bool = false
-
-	@State var resolutions: [ParsecResolution]
-	@State var bitrates: [Int]
 
     // Persist the VC across view updates using StateObject.
     // CRITICAL: Changing this to @State or a simple var will break the keyboard after menu interactions.
@@ -366,9 +339,6 @@ struct ParsecView: View {
 
 		_muted = State(initialValue: SettingsHandler.startMuted)
 		_zoomEnabled = State(initialValue: SettingsHandler.zoomEnabled)
-		_resolutions = State(initialValue: ParsecResolution.resolutions)
-		_bitrates = State(initialValue: ParsecResolution.bitrates)
-
     }
 
     // We need to set up the callback somewhere safer than init.
@@ -379,155 +349,41 @@ struct ParsecView: View {
 		ZStack {
 
 			UIViewControllerWrapper(self.parsecViewController)
-				.zIndex(1)
 				.prefersPersistentSystemOverlaysHidden()
+				.ignoresSafeArea()
+				.zIndex(1)
 
 			ParsecStatusBar(showMenu: $showMenu, showDCAlert: $showDCAlert, DCAlertText: $DCAlertText, parsecViewController: parsecViewController, isReconnecting: $isReconnecting, connectionLost: $connectionLost, waitingForNetwork: $waitingForNetwork, waitingForStream: $waitingForStream, onSilentDisconnect: { disconnect() })
-
-			if isReconnecting || connectionLost || waitingForNetwork {
-				VStack(spacing: 12) {
-					VStack(spacing: 12) {
-						if waitingForNetwork {
-							Image(systemName: "wifi.slash")
-								.font(.system(size: 34, weight: .medium))
-								.foregroundColor(.white)
-						} else {
-							ActivityIndicator(isAnimating: .constant(true), style: .large, tint: .white)
-						}
-						Text(overlayTitle)
-							.font(.system(size: 16, weight: .medium))
-							.foregroundColor(.white)
-							.id(waitingForStream)
-							.transition(.opacity)
-						if waitingForNetwork {
-							Text("OpenParsec will reconnect when you're back online")
-								.font(.system(size: 13))
-								.foregroundColor(.white)
-								.opacity(0.7)
-						}
-						Button(action: { disconnect() }) {
-							Text("Close")
-								.font(.system(size: 15, weight: .semibold))
-								.foregroundColor(.white)
-								.padding(.horizontal, 20)
-								.frame(minHeight: 44)
-								.background(Color.white.opacity(0.2))
-								.cornerRadius(8)
-						}
-						.padding(.top, 4)
-					}
-					.padding(.horizontal, 24)
-					.padding(.vertical, 20)
-					.background(RoundedRectangle(cornerRadius: 14).fill(Color.black.opacity(0.75)))
-					if settingsStore.showConnectionLog {
-						ConnectionLogPanel()
-					}
-				}
-				.frame(maxWidth: .infinity, maxHeight: .infinity)
-				.background(Color.black.opacity(0.6))
-				.transition(.asymmetric(insertion: .identity, removal: .opacity))
-				.zIndex(10)
-			}
+				.opacity(showSettings ? 0 : 1)
+				.zIndex(1)
 
 			if dataModel.isBlocked {
-				Text("Host is using the machine")
-					.foregroundColor(.white)
-					.padding(.horizontal, 16)
-					.padding(.vertical, 10)
-					.background(Color("BackgroundPrompt").opacity(0.85))
-					.cornerRadius(8)
-					.zIndex(3)
+				StreamHint(text: localizedString("Host is using the machine"))
+					.zIndex(2)
 			}
 
-			if let hint = hint {
-				Text(hint)
-					.multilineTextAlignment(.center)
-					.foregroundColor(.white)
-					.padding(.horizontal, 16)
-					.padding(.vertical, 10)
-					.background(Color("BackgroundPrompt").opacity(0.85))
-					.cornerRadius(8)
-					.padding(.top, showKeyboard ? 100 : 0)
+			if let hint {
+				StreamHint(text: hint)
 					.frame(maxHeight: .infinity, alignment: showKeyboard ? .top : .center)
 					.allowsHitTesting(false)
-					.zIndex(3)
+					.zIndex(2)
 			}
 
-			HStack(alignment: .top, spacing: 0) {
-				VStack {
-					if !hideOverlay {
-						HStack {
-							Button(action: {
-								if showMenu {
-									showMenu = false
-								} else {
-									showMenu = true
-									ParsecView.getHostUserData()
-								}
-							}) {
-								Image("IconTransparent")
-									.resizable()
-									.aspectRatio(contentMode: .fit)
-									.frame(width: 48, height: 48)
-									.background(Rectangle().fill(Color("BackgroundPrompt").opacity(showMenu ? 0.75 : 1)))
-									.cornerRadius(8)
-									.opacity(showMenu ? 1 : 0.25)
-							}
-							.padding()
-							.edgesIgnoringSafeArea(.all)
-							Spacer()
-						}
-					}
-					if !hideKeyboardButton {
-						HStack {
-							Button(action: toggleKeyboard) {
-								Image(systemName: "keyboard")
-									.resizable()
-									.aspectRatio(contentMode: .fit)
-									.frame(width: 32, height: 32)
-									.foregroundColor(Color("Foreground"))
-									.padding(8)
-									.background(Rectangle().fill(Color("BackgroundPrompt").opacity(showKeyboard ? 0.75 : 0.5)))
-									.cornerRadius(8)
-							}
-							.padding(.leading)
-							.edgesIgnoringSafeArea(.all)
-							Spacer()
-						}
-					}
-					if koreanKeyboard && !hideOverlay {
-						HStack {
-							Button(action: { parsecViewController.toggleKoreanInput() }) {
-								Text("한/영")
-									.font(.system(size: 16, weight: .semibold))
-									.foregroundColor(Color("Foreground"))
-									.padding(10)
-									.background(Rectangle().fill(Color("BackgroundPrompt").opacity(0.5)))
-									.cornerRadius(8)
-							}
-							.accessibilityLabel("Toggle Korean input on Windows")
-							.padding(.leading)
-							.edgesIgnoringSafeArea(.all)
-							Spacer()
-						}
-					}
-					if showMenu && verticalSizeClass != .compact {
-						HStack {
-							menuPanel
-							Spacer()
-						}
-						.layoutPriority(1)
-					}
-					Spacer()
-				}
-				.fixedSize(horizontal: showMenu && verticalSizeClass == .compact, vertical: false)
-				if showMenu && verticalSizeClass == .compact {
-					menuPanel
-						.padding(.top)
-					Spacer()
-				}
+			streamControls
+				.zIndex(3)
+
+			if isReconnecting || connectionLost || waitingForNetwork {
+				ConnectionStatusView(
+					title: overlayTitle,
+					message: waitingForNetwork ? "OpenParsec will reconnect when you're back online" : nil,
+					icon: waitingForNetwork ? "wifi.slash" : nil,
+					close: ("Disconnect", { disconnect() }))
+					.transition(.asymmetric(insertion: .identity, removal: .opacity))
+					.zIndex(10)
 			}
-			.zIndex(2)
+
+			streamSettings
+				.zIndex(20)
 		}
 		.statusBarHidden(SettingsHandler.hideStatusBar)
 		.alert(isPresented: $showDCAlert) {
@@ -549,6 +405,10 @@ struct ParsecView: View {
 					reconnectTo(peerId)
 				  }),
 				  secondaryButton: .cancel(Text("Close"), action: {disconnect()}))
+		}
+		.onChange(of: showMenu) { open in
+			// The menu needs the room, most of all on a sideways iPhone.
+			if open && showKeyboard { toggleKeyboard() }
 		}
 		.onChange(of: showSettings) { open in
 			parsecViewController.keysPaused = open
@@ -572,140 +432,7 @@ struct ParsecView: View {
 			}
 			disconnect(isBackgroundDisconnect: true)
 		}
-		.edgesIgnoringSafeArea(.all)
-		.overlay(SettingsView(visible: $showSettings))
-
-	}
-
-	var menuPanel: some View {
-		VStack(spacing: 3) {
-			ScrollView {
-				VStack(spacing: 3) {
-					Button(action: disableOverlay) {
-						Text("Hide Buttons")
-							.padding(8)
-							.frame(maxWidth: .infinity)
-							.multilineTextAlignment(.center)
-					}
-					Button(action: toggleMute) {
-						Text(muted ? "Sound: OFF" : "Sound: ON")
-							.padding(8)
-							.frame(maxWidth: .infinity)
-							.multilineTextAlignment(.center)
-					}
-					Menu {
-						ForEach(resolutions, id: \.self) { resolution in
-							Button(action: {
-								changeResolution(res: resolution)
-							}) {
-								if resolution.width == dataModel.resolutionX && resolution.height == dataModel.resolutionY {
-									Label(resolution.desc, systemImage: "checkmark")
-								} else {
-									Text(resolution.desc)
-								}
-							}
-						}
-					} label: {
-						Text("Resolution")
-							.padding(8)
-							.frame(maxWidth: .infinity)
-							.multilineTextAlignment(.center)
-					}
-					Menu {
-						Button(action: {
-							changeBitRate(bitrate: 0)
-						}) {
-							if settingsStore.bitrate == 0 {
-								Label("Host Default", systemImage: "checkmark")
-							} else {
-								Text("Host Default")
-							}
-						}
-						ForEach(bitrates, id: \.self) { bitrate in
-							Button(action: {
-								changeBitRate(bitrate: bitrate)
-							}) {
-								if bitrate == settingsStore.bitrate {
-									Label { Text(localizedFormat("%d Mbps", bitrate)) } icon: { Image(systemName: "checkmark") }
-								} else {
-									Text(localizedFormat("%d Mbps", bitrate))
-								}
-							}
-						}
-					} label: {
-						Text("Bitrate")
-							.padding(8)
-							.frame(maxWidth: .infinity)
-							.multilineTextAlignment(.center)
-					}
-					if DataManager.model.displayConfigs.count > 1 {
-						Menu {
-							Button("Auto") {
-								changeDisplay(displayId: "none")
-							}
-							ForEach(DataManager.model.displayConfigs, id: \.self) { config in
-								Button("\(config.name) \(config.adapterName)") {
-									changeDisplay(displayId: config.id)
-								}
-							}
-						} label: {
-							Text("Switch Display")
-								.padding(8)
-								.frame(maxWidth: .infinity)
-								.multilineTextAlignment(.center)
-						}
-					}
-
-					Button(action: toggleConstantFps) {
-						Text(dataModel.constantFps ? "Constant Frame Rate: ON" : "Constant Frame Rate: OFF")
-							.padding(8)
-							.frame(maxWidth: .infinity)
-							.multilineTextAlignment(.center)
-					}
-					Button(action: toggleZoom) {
-						Text(zoomEnabled ? "Pinch to Zoom: ON" : "Pinch to Zoom: OFF")
-							.padding(8)
-							.frame(maxWidth: .infinity)
-							.multilineTextAlignment(.center)
-					}
-					Button(action: toggleTouchMode) {
-						Text(settingsStore.cursorMode == .direct ? "Touch Mode: Direct" : "Touch Mode: Touchpad")
-							.padding(8)
-							.frame(maxWidth: .infinity)
-							.multilineTextAlignment(.center)
-					}
-					Button(action: openSettings) {
-						Text("Settings")
-							.padding(8)
-							.frame(maxWidth: .infinity)
-							.multilineTextAlignment(.center)
-					}
-				}
-				.background(GeometryReader { proxy in
-					Color.clear.preference(key: MenuRowsHeightKey.self, value: proxy.size.height)
-				})
-			}
-			.frame(maxHeight: menuRowsHeight)
-			.onPreferenceChange(MenuRowsHeightKey.self) { menuRowsHeight = $0 }
-			Rectangle()
-				.fill(Color("Foreground"))
-				.opacity(0.25)
-				.frame(height: 1)
-			Button(action: { disconnect()}) {
-				Text("Disconnect")
-					.fontWeight(.semibold)
-					.foregroundColor(.red)
-					.padding(8)
-					.frame(maxWidth: .infinity)
-					.multilineTextAlignment(.center)
-			}
-		}
-		.background(Rectangle().fill(Color("BackgroundPrompt")))
-		.foregroundColor(Color("Foreground"))
-		.frame(maxWidth: menuWidth)
-		.cornerRadius(8)
-		.padding(.horizontal)
-		// .edgesIgnoringSafeArea(.all)
+		.background(Color.black.ignoresSafeArea())
 	}
 
 	var overlayTitle: String {
@@ -779,7 +506,7 @@ struct ParsecView: View {
 		DataManager.model.constantFps = SettingsHandler.constantFps
 
 		let screenSize: CGSize = self.parsecViewController.view.frame.size
-		let scaleFactor = UIScreen.main.nativeScale
+		let scaleFactor = parsecViewController.displayScale
 		ParsecResolution.updateClientResolution(width: Int(screenSize.width * scaleFactor), height: Int(screenSize.height * scaleFactor))
 
 		ParsecView.getHostUserData()
@@ -833,7 +560,7 @@ struct ParsecView: View {
 		bitrateAtOpen = SettingsHandler.bitrate
 		showMenu = false
 		if showKeyboard { toggleKeyboard() }
-		withAnimation(.easeInOut(duration: 0.24)) { showSettings = true }
+		withAnimation(.snappy) { showSettings = true }
 	}
 
 	func applyStreamSettings() {
@@ -919,31 +646,6 @@ struct ParsecView: View {
 		}
 	}
 
-		/*func genDisplaySheet() -> ActionSheet
-	{
-		let len:Int = 16
-		var outputs = [ParsecOutput?](repeating:nil, count:len)
-		ParsecGetOutputs(&outputs, UInt32(len))
-		print("Listing \(outputs.count) displays")
-
-		func getDeviceName(_ output:ParsecOutput) -> String
-		{
-			return withUnsafePointer(to:output.device)
-			{
-				$0.withMemoryRebound(to: UInt8.self, capacity:MemoryLayout.size(ofValue:$0))
-				{
-					String(cString:$0)
-				}
-			}
-		}
-
-		let buttons = outputs.enumerated().map
-		{ i, output in
-			Alert.Button.default(Text("\(i) - \(getDeviceName(output))"), action:{print("Selected device \(i)")})
-		}
-		return ActionSheet(title: Text("Select a Display:"), buttons:buttons + [Alert.Button.cancel()])
-	}*/
-
 	func disconnect(isBackgroundDisconnect: Bool = false) {
 		appNote(isBackgroundDisconnect ? "[stream] disconnect in the background" : "[stream] disconnect")
 		parsecViewController.setKeyboardVisible(false)
@@ -996,14 +698,6 @@ struct ParsecView: View {
 		guard target > 0, target != DataManager.model.bitrate else { return }
 		DataManager.model.bitrate = target
 		CParsec.updateHostVideoConfig()
-	}
-
-	func toggleConstantFps() {
-		DispatchQueue.main.async {
-			DataManager.model.constantFps.toggle()
-			CParsec.updateHostVideoConfig()
-			SettingsHandler.constantFps = DataManager.model.constantFps
-		}
 	}
 
 	func toggleKeyboard() {
