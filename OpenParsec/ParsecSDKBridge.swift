@@ -580,17 +580,18 @@ class ParsecSDKBridge: ParsecService {
 	}
 
 	func applyConfig() {
-
+		// The same size as in connect() and updateHostVideoConfig(). A 0 here asks the host to keep its
+		// own resolution, right after connect() asked it to change.
 		var parsecClientCfg = ParsecClientConfig()
 
 		parsecClientCfg.video.0.decoderIndex = 1
-		parsecClientCfg.video.0.resolutionX = 0
-		parsecClientCfg.video.0.resolutionY = 0
+		parsecClientCfg.video.0.resolutionX = Int32(SettingsHandler.resolution.width)
+		parsecClientCfg.video.0.resolutionY = Int32(SettingsHandler.resolution.height)
 		parsecClientCfg.video.0.decoderH265 = SettingsHandler.decoder == .h265
 
 		parsecClientCfg.video.1.decoderIndex = 1
-		parsecClientCfg.video.1.resolutionX = 0
-		parsecClientCfg.video.1.resolutionY = 0
+		parsecClientCfg.video.1.resolutionX = Int32(SettingsHandler.resolution.width)
+		parsecClientCfg.video.1.resolutionY = Int32(SettingsHandler.resolution.height)
 		parsecClientCfg.video.1.decoderH265 = SettingsHandler.decoder == .h265
 
 		parsecClientCfg.mediaContainer = mediaContainer
@@ -897,6 +898,7 @@ class ParsecSDKBridge: ParsecService {
 		videoConfig.video[0].output = DataManager.model.output
 		let encoder = JSONEncoder()
 		let data = try! encoder.encode(videoConfig)
+		appNote("[picture] asked for %@ at %d fps", DataManager.model.resolutionX == 0 ? "the computer's own size" : "\(DataManager.model.resolutionX)x\(DataManager.model.resolutionY)", SettingsHandler.frameRate)
 		CParsec.sendUserData(type: .setVideoConfig, message: data)
 	}
 }

@@ -5,7 +5,7 @@ import GLKit
 
 enum ParsecResolution: String, CaseIterable, Hashable {
 	case host = "Host Resolution"
-	case client = "Client Resolution" // updated dynamically during connection
+	case client = "Client Resolution"
 	case r3840x2160_16_9 = "3840x2160 (16:9)"
 	case r3840x1600_21_9 = "3840x1600 (21:9)"
 	case r3440x1440_21_9 = "3440x1440 (21:9)"
@@ -22,7 +22,14 @@ enum ParsecResolution: String, CaseIterable, Hashable {
 	case r1280x720_16_9 = "1280x720 (16:9)"
 	case r1024x768_4_3 = "1024x768 (4:3)"
 
-	private static var clientSize: (width: Int, height: Int) = (3840, 2160)
+	// A computer's desktop is wide however the device is held, so the long side is always the width.
+	private static var clientSize: (width: Int, height: Int) {
+		let screen = UIScreen.app.nativeBounds.size
+		return (Int(max(screen.width, screen.height)), Int(min(screen.width, screen.height)))
+	}
+
+	// A phone packs so many pixels into its screen that a desktop of that size is too small to read.
+	static var offersClientSize: Bool { UIDevice.current.userInterfaceIdiom != .phone }
 
 	var width: Int {
 		switch self {
@@ -106,23 +113,19 @@ enum ParsecResolution: String, CaseIterable, Hashable {
 	var title: String {
 		switch self {
 		case .host: return "Computer's own"
-		case .client: return "Match this device"
+		case .client: return localizedFormat("This iPad (%@ × %@)", String(width), String(height))
 		default: return rawValue.replacingOccurrences(of: "x", with: " × ")
 		}
 	}
 
 	static var resolutions: [ParsecResolution] {
-		return Array(Self.allCases)
+		return allCases.filter { $0 != .client || offersClientSize }
 	}
 
 	static var bitrates = [3, 5, 7, 10, 15, 20, 25, 30, 35, 40, 45, 50]
 
 	static var bitrateOptions: [(String, Int)] {
 		[("Computer's default", 0)] + bitrates.map { (localizedFormat("%d Mbps", $0), $0) }
-	}
-
-	static func updateClientResolution(width: Int, height: Int) {
-		clientSize = (width, height)
 	}
 }
 

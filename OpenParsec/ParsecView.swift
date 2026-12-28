@@ -18,6 +18,7 @@ struct ParsecStatusBar: View {
 	@State var parsecViewController: ParsecViewController?
 	@State var wasDisconnected: Bool = true
 	@State var liveSince: CFTimeInterval?
+	@State var streamSize = ""
 	@State var seenInterfaceChanges = NetworkWatcher.shared.interfaceChanges
 	let timer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
 	let onSilentDisconnect: () -> Void
@@ -236,6 +237,12 @@ struct ParsecStatusBar: View {
 
 		holdFrame(connectionLost)
 
+		let size = "\(pcs.decoder.0.width)x\(pcs.decoder.0.height)"
+		if size != streamSize, pcs.decoder.0.width > 0 {
+			streamSize = size
+			appNote("[picture] stream is %@", size)
+		}
+
 		if isReconnecting {
 			if liveSince == nil {
 				liveSince = CACurrentMediaTime()
@@ -316,6 +323,7 @@ struct ParsecView: View {
 	@State var pipAtOpen: Bool = false
 	@State var resolutionAtOpen: ParsecResolution = .client
 	@State var bitrateAtOpen: Int = 0
+	@State var resolutionChecks = 0
 	@State var waitingForNetwork: Bool = false
 	@State var waitingForStream: Bool = false
 
@@ -505,10 +513,6 @@ struct ParsecView: View {
 
 		DataManager.model.constantFps = SettingsHandler.constantFps
 
-		let screenSize: CGSize = self.parsecViewController.view.frame.size
-		let scaleFactor = parsecViewController.displayScale
-		ParsecResolution.updateClientResolution(width: Int(screenSize.width * scaleFactor), height: Int(screenSize.height * scaleFactor))
-
 		ParsecView.getHostUserData()
 
 		hideOverlay = SettingsHandler.noOverlay
@@ -580,6 +584,8 @@ struct ParsecView: View {
 		if SettingsHandler.resolution != resolutionAtOpen {
 			DataManager.model.resolutionX = SettingsHandler.resolution.width
 			DataManager.model.resolutionY = SettingsHandler.resolution.height
+			CParsec.applyConfig()
+			checkResolution()
 			hostConfigChanged = true
 		}
 		if SettingsHandler.constantFps != DataManager.model.constantFps {
@@ -684,7 +690,27 @@ struct ParsecView: View {
 		DispatchQueue.main.async {
 			DataManager.model.resolutionX = res.width
 			DataManager.model.resolutionY = res.height
+			CParsec.applyConfig()
 			CParsec.updateHostVideoConfig()
+			checkResolution()
+		}
+	}
+
+	// The host picks the closest size its display offers, or keeps the one it has, without saying so.
+	func checkResolution() {
+		let asked = SettingsHandler.resolution
+		resolutionChecks += 1
+		let check = resolutionChecks
+		guard asked != .host else { return }
+		DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+			var pcs = ParsecClientStatus()
+			guard check == resolutionChecks, !isReconnecting, CParsec.getStatusEx(&pcs) == PARSEC_OK else { return }
+			let width = Int(pcs.decoder.0.width), height = Int(pcs.decoder.0.height)
+			guard width > 0, height > 0, abs(width - asked.width) > 16 || abs(height - asked.height) > 16 else { return }
+			withAnimation { hint = localizedFormat("Your computer is using %@ × %@\nIts display may not support %@ × %@", String(width), String(height), String(asked.width), String(asked.height)) }
+			DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
+				withAnimation { hint = nil }
+			}
 		}
 	}
 

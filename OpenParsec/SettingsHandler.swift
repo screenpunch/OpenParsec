@@ -8,7 +8,7 @@ final class SettingsStore: ObservableObject {
 	private init() {
 		defaults.register(defaults: [
 			"rendererChoice": RendererType.metal.rawValue,
-			"resolution": ParsecResolution.client.rawValue,
+			"resolution": (ParsecResolution.offersClientSize ? ParsecResolution.client : .host).rawValue,
 			"bitrate": 0,
 			"decoder": DecoderPref.h264.rawValue,
 			"videoScaling": VideoScaling.fit.rawValue,
@@ -63,7 +63,10 @@ final class SettingsStore: ObservableObject {
 	}
 
 	var resolution: ParsecResolution {
-		get { ParsecResolution(rawValue: defaults.string(forKey: "resolution") ?? "") ?? .client }
+		get {
+			let saved = ParsecResolution(rawValue: defaults.string(forKey: "resolution") ?? "") ?? .client
+			return saved == .client && !ParsecResolution.offersClientSize ? .host : saved
+		}
 		set { store(newValue.rawValue, "resolution") }
 	}
 
@@ -162,8 +165,12 @@ final class SettingsStore: ObservableObject {
 		set { store(newValue, "scrollSensitivity") }
 	}
 
-	var preferredFramesPerSecond: Int { // 0 = use device max (ProMotion)
-		get { defaults.integer(forKey: "preferredFramesPerSecond") }
+	var preferredFramesPerSecond: Int {
+		get {
+			// 0 was "Match this device", which 120 now does: frameRate stays within what the screen can show.
+			let saved = defaults.integer(forKey: "preferredFramesPerSecond")
+			return saved == 0 ? 120 : saved
+		}
 		set { store(newValue, "preferredFramesPerSecond") }
 	}
 
@@ -261,7 +268,7 @@ struct SettingsHandler {
 	static var legacyGamepadInput: Bool { get { SettingsStore.shared.legacyGamepadInput } set { SettingsStore.shared.legacyGamepadInput = newValue } }
 	static var scrollSensitivity: Double { get { SettingsStore.shared.scrollSensitivity } set { SettingsStore.shared.scrollSensitivity = newValue } }
 	static var preferredFramesPerSecond: Int { get { SettingsStore.shared.preferredFramesPerSecond } set { SettingsStore.shared.preferredFramesPerSecond = newValue } }
-	static var frameRate: Int { preferredFramesPerSecond == 0 ? UIScreen.app.maximumFramesPerSecond : preferredFramesPerSecond }
+	static var frameRate: Int { min(preferredFramesPerSecond, UIScreen.app.maximumFramesPerSecond) }
 	static var showKeyboardButton: Bool { get { SettingsStore.shared.showKeyboardButton } set { SettingsStore.shared.showKeyboardButton = newValue } }
 	static var alwaysShowStatus: Bool { get { SettingsStore.shared.alwaysShowStatus } set { SettingsStore.shared.alwaysShowStatus = newValue } }
 	static var showRenderStats: Bool { get { SettingsStore.shared.showRenderStats } set { SettingsStore.shared.showRenderStats = newValue } }

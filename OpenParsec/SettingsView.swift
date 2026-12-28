@@ -10,16 +10,18 @@ struct SettingsView: View {
 		NavigationStack {
 			Form {
 				Group {
-					Section("Picture") {
+					Section {
 						ChoiceRow("Resolution", selection: $settings.resolution, options: ParsecResolution.resolutions.map { ($0.title, $0) })
 						ChoiceRow("Bitrate", selection: $settings.bitrate, options: ParsecResolution.bitrateOptions)
-						ChoiceRow("Frame Rate", selection: $settings.preferredFramesPerSecond, options: [
-							("Match this device", 0), ("120 FPS", 120), ("60 FPS", 60), ("30 FPS", 30)
-						])
+						ChoiceRow("Frame Rate", selection: $settings.preferredFramesPerSecond, options: frameRates.map { ("\($0) FPS", $0) })
 						ChoiceRow("Scaling", selection: $settings.videoScaling, options: [
 							("Fit", .fit), ("Fill", .fill), ("Stretch", .stretch)
 						])
 						page("Video Decoding", "cpu") { VideoSettings() }
+					} header: {
+						Text("Picture")
+					} footer: {
+						Text("Your computer's display has to support the resolution and frame rate you pick.")
 					}
 					Section("Controls") {
 						page("Touch & Pointer", "hand.point.up.left", value: settings.cursorMode == .direct ? "Direct" : "Touchpad") { PointerSettings() }
@@ -47,6 +49,10 @@ struct SettingsView: View {
 			.toolbar { CloseToolbarItem(close: close) }
 		}
 		.toggleStyle(SwitchToggleStyle(tint: .accentFill))
+	}
+
+	private var frameRates: [Int] {
+		[120, 60, 30].filter { $0 <= max(60, UIScreen.app.maximumFramesPerSecond) || $0 == settings.preferredFramesPerSecond }
 	}
 
 	private var rowBackground: Color? { overStream ? .raisedRow : nil }
