@@ -210,7 +210,10 @@ class ParsecSDKBridge: ParsecService {
 				guard let jsonStrPtr = jsonStrBPtr.baseAddress else {
 					return
 				}
-				ParsecInit(ParsecSDKBridge.PARSEC_VER, nil, jsonStrPtr, &_parsec)
+				// The SDK turns UPnP on by default, and the MiniUPnPc 2.0 it bundles is in the range
+				// affected by CVE-2017-8798, which anything on the same network could try.
+				var config = ParsecConfig(upnp: 0, clientPort: 0, hostPort: 0)
+				ParsecInit(ParsecSDKBridge.PARSEC_VER, &config, jsonStrPtr, &_parsec)
 			}
 
 		} catch {
