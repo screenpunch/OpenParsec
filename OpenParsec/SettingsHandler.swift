@@ -30,6 +30,7 @@ final class SettingsStore: ObservableObject {
 			"scrollSensitivity": 1.5,
 			"preferredFramesPerSecond": 60,
 			"showKeyboardButton": true,
+			"autoKeyboard": false,
 			"alwaysShowStatus": false,
 			"showRenderStats": false,
 			"enablePiP": false,
@@ -178,6 +179,10 @@ final class SettingsStore: ObservableObject {
 		get { defaults.bool(forKey: "showKeyboardButton") }
 		set { store(newValue, "showKeyboardButton") }
 	}
+	var autoKeyboard: Bool {
+		get { defaults.bool(forKey: "autoKeyboard") }
+		set { store(newValue, "autoKeyboard") }
+	}
 
 	var alwaysShowStatus: Bool {
 		get { defaults.bool(forKey: "alwaysShowStatus") }
@@ -270,6 +275,7 @@ struct SettingsHandler {
 	static var preferredFramesPerSecond: Int { get { SettingsStore.shared.preferredFramesPerSecond } set { SettingsStore.shared.preferredFramesPerSecond = newValue } }
 	static var frameRate: Int { min(preferredFramesPerSecond, UIScreen.app.maximumFramesPerSecond) }
 	static var showKeyboardButton: Bool { get { SettingsStore.shared.showKeyboardButton } set { SettingsStore.shared.showKeyboardButton = newValue } }
+	static var autoKeyboard: Bool { get { SettingsStore.shared.autoKeyboard } set { SettingsStore.shared.autoKeyboard = newValue } }
 	static var alwaysShowStatus: Bool { get { SettingsStore.shared.alwaysShowStatus } set { SettingsStore.shared.alwaysShowStatus = newValue } }
 	static var showRenderStats: Bool { get { SettingsStore.shared.showRenderStats } set { SettingsStore.shared.showRenderStats = newValue } }
 	static var enablePiP: Bool { get { SettingsStore.shared.enablePiP } set { SettingsStore.shared.enablePiP = newValue } }

@@ -559,6 +559,7 @@ class ParsecSDKBridge: ParsecService {
 
 			mouseInfo.cursorHotX = Int(event.cursor.hotX)
 			mouseInfo.cursorHotY = Int(event.cursor.hotY)
+			mouseInfo.isTextCursor = TextPointer.matches(UnsafeRawBufferPointer(start: pointer, count: Int(size)), width: Int(width), height: Int(height))
 
 			let elmentLength: Int = 4
 			let render: CGColorRenderingIntent = CGColorRenderingIntent.defaultIntent

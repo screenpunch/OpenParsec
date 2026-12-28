@@ -139,6 +139,7 @@ struct MouseInfo {
 	var cursorHotY = 0
 	var cursorImg: CGImage?
 	var cursorHidden = false
+	var isTextCursor = false
 	var mousePositionRelative = false
 }
 
@@ -203,8 +204,8 @@ class CParsec {
 	static var drawRate: Double = 0
 	static var renderStats = ""
 	static var runningRenderer: RendererType = .opengl
-	static var rendererName: String { runningRenderer == .metal ? "Metal" : "OpenGL" }
 	static var pictureArrived = false
+	static var rendererName: String { runningRenderer == .metal ? "Metal" : "OpenGL" }
 	static var setupError: (line: String, at: Date)?
 
 	static var parsecImpl: ParsecService!

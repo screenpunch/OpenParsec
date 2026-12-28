@@ -21,6 +21,7 @@
 		A1B2C3D42F8E000300000023 /* StreamMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F8E000300000013 /* StreamMenu.swift */; };
 		A1B2C3D42F8E000200000021 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F8E000200000011 /* AppLock.swift */; };
 		A1B2C3D42F8E000200000022 /* LogRedaction.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F8E000200000012 /* LogRedaction.swift */; };
+		A1B2C3D42F8E000200000023 /* TextPointer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F8E000200000013 /* TextPointer.swift */; };
 		A1B2C3D42F8E000100000012 /* ClipboardSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42F8E000100000011 /* ClipboardSync.swift */; };
 		271D14F9292E90EB00D7F1D6 /* ParsecView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 271D14F8292E90EB00D7F1D6 /* ParsecView.swift */; };
 		271D14FC292EAA3600D7F1D6 /* ParsecGLKRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 271D14FA292EAA3600D7F1D6 /* ParsecGLKRenderer.swift */; };
@@ -80,6 +81,7 @@
 		A1B2C3D42F8E000300000013 /* StreamMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StreamMenu.swift; sourceTree = "<group>"; };
 		A1B2C3D42F8E000200000011 /* AppLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLock.swift; sourceTree = "<group>"; };
 		A1B2C3D42F8E000200000012 /* LogRedaction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LogRedaction.swift; sourceTree = "<group>"; };
+		A1B2C3D42F8E000200000013 /* TextPointer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TextPointer.swift; sourceTree = "<group>"; };
 		A1B2C3D42F8E000100000011 /* ClipboardSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardSync.swift; sourceTree = "<group>"; };
 		271D14F8292E90EB00D7F1D6 /* ParsecView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParsecView.swift; sourceTree = "<group>"; };
 		271D14FA292EAA3600D7F1D6 /* ParsecGLKRenderer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ParsecGLKRenderer.swift; sourceTree = "<group>"; };
@@ -185,6 +187,7 @@
 				A1B2C3D42F8E000300000013 /* StreamMenu.swift */,
 				A1B2C3D42F8E000200000011 /* AppLock.swift */,
 				A1B2C3D42F8E000200000012 /* LogRedaction.swift */,
+				A1B2C3D42F8E000200000013 /* TextPointer.swift */,
 				A1B2C3D42F8E000100000011 /* ClipboardSync.swift */,
 				17EA35F62BF712A8001BE0DF /* ParsecSDKBridge.swift */,
 				271D14F8292E90EB00D7F1D6 /* ParsecView.swift */,
@@ -335,6 +338,7 @@
 				A1B2C3D42F8E000300000023 /* StreamMenu.swift in Sources */,
 				A1B2C3D42F8E000200000021 /* AppLock.swift in Sources */,
 				A1B2C3D42F8E000200000022 /* LogRedaction.swift in Sources */,
+				A1B2C3D42F8E000200000023 /* TextPointer.swift in Sources */,
 				A1B2C3D42F8E000100000012 /* ClipboardSync.swift in Sources */,
 				27A923E229E8FEE900F54BDA /* UIViewControllerWrapper.swift in Sources */,
 				170E0A772BEF5AFF00B0EA32 /* ParsecViewController.swift in Sources */,

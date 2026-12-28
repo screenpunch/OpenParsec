@@ -84,6 +84,8 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	var keyboardAccessoriesView: UIView?
 	var keyboardHeight: CGFloat = 0.0
 	var keyboardVisible: Bool = false
+	private var keyboardOpenedForText = false
+	private var textCursorCheck: DispatchWorkItem?
 	var pinnedToKeyboard = false
 	var onKeyboardCoversPicture: (() -> Void)?
 	private var panHandle: UIImageView?
@@ -801,6 +803,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		let shownHeight = keyboardHeight
 		keyboardHeight = 0.0
         keyboardVisible = false
+		keyboardOpenedForText = false
 		setPanHandleVisible(false)
 		if pinnedToKeyboard {
 			pinnedToKeyboard = false
@@ -1396,12 +1399,33 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	@objc func handleSingleFingerTap(_ gestureRecognizer: UITapGestureRecognizer) {
 		// Only click if the finger stayed put; a moved finger was a cursor nudge, not a tap.
 		if cursorDidMoveThisTouch || suppressSingleFingerTap || clickHoldActive { return }
+		followTextCursor()
 		if SettingsHandler.cursorMode == .direct { return }
 		let location = gestureRecognizer.location(in: gestureRecognizer.view)
 		let adjustedLocation = contentView.convert(location, from: view)
 		touchController.onTap(typeOfTap: 1, location: adjustedLocation)
 		lastTapTime = CACurrentMediaTime()
 		lastTapScreen = gestureRecognizer.location(in: view)
+	}
+
+	/// Parsec does not say when a text field has focus on the computer. The pointer being its text
+	/// cursor is the closest sign. In direct mode it only gets there with the tap, so wait for the reply.
+	private func followTextCursor() {
+		textCursorCheck?.cancel()
+		guard SettingsHandler.autoKeyboard, hardwareKeyboard == nil else { return }
+		let check = DispatchWorkItem { [weak self] in
+			guard let self = self, ParsecBackgroundManager.shared.hasActiveConnection, !self.keysPaused else { return }
+			let mouse = CParsec.mouseInfo
+			if mouse.cursorHidden || mouse.mousePositionRelative { return }
+			if mouse.isTextCursor && !self.keyboardVisible {
+				self.keyboardOpenedForText = true
+				self.setKeyboardVisible(true)
+			} else if !mouse.isTextCursor && self.keyboardVisible && self.keyboardOpenedForText {
+				self.setKeyboardVisible(false)
+			}
+		}
+		textCursorCheck = check
+		DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: check)
 	}
 
 	@objc func handleTwoFingerTap(_ gestureRecognizer: UITapGestureRecognizer) {

@@ -200,6 +200,11 @@ private struct KeyboardSettings: View {
 
 	var body: some View {
 		Section {
+			Toggle("Open for Text Fields", isOn: $settings.autoKeyboard)
+		} footer: {
+			Text("Opens the keyboard when you tap where the computer shows its text cursor, and closes it when you tap elsewhere. It can also open over text that can't be edited.")
+		}
+		Section {
 			Toggle("Option Key as Command", isOn: $settings.optionAsCommand)
 		} footer: {
 			Text("Option on a hardware keyboard acts as Command, or as the Windows key.")
