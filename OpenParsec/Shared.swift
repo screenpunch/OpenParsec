@@ -113,9 +113,16 @@ extension ParsecStatus {
 		self == NAT_ERR_PEER_PHASE || self == NAT_ERR_NO_CANDIDATES
 	}
 
+	var isScreenFailure: Bool {
+		self == CAPTURE_ERR_INIT || self == CAPTURE_ERR_TEXTURE || self == CAPTURE_ERR_INVALID
+	}
+
 	func connectionMessage(connecting: Bool = false) -> String {
 		let text = readable(connecting: connecting)
 		let message = text.contains("(code \(rawValue))") ? "\(text)." : localizedFormat("%@ (code %d).", text, rawValue)
+		if isScreenFailure {
+			return message + "\n\n" + localizedString("Its monitor may be off. Turn it on, or turn on Fallback to Virtual Display in the Host settings of Parsec on the computer.")
+		}
 		guard connecting && isLocalNetworkFailure else { return message }
 		return message + "\n\n" + localizedString("For a host on the same Wi-Fi, allow OpenParsec in Settings → Privacy & Security → Local Network, then retry. If access is already allowed, check guest Wi-Fi/client isolation, VPN routing, and the host firewall. A working cellular connection does not confirm LAN access.")
 	}
@@ -137,7 +144,7 @@ extension ParsecStatus {
 		case HOST_WRN_SHUTDOWN:         key = "Host shut down"
 		case SERVER_ERR_DISPLAY:        key = "Host has no display"
 		case SERVER_ERR_RESOLUTION:     key = "Host resolution problem"
-		case CAPTURE_ERR_INIT:          key = "Host capture failed"
+		case CAPTURE_ERR_INIT, CAPTURE_ERR_TEXTURE, CAPTURE_ERR_INVALID: key = "The computer has no screen to show"
 		case CONNECT_WRN_APPROVAL:      key = "Host didn't approve the connection"
 		case CONNECT_WRN_UNCONFIRMED:   key = "Confirm your Parsec account email first"
 		case PARSEC_CONNECTING:         key = "Still connecting to the host"

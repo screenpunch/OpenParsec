@@ -225,7 +225,7 @@ struct ParsecStatusBar: View {
 
 			isReconnecting = false
 			wasDisconnected = true
-			let silent = SettingsHandler.autoReconnect && !SettingsHandler.errorPrompts && !status.isPermanentFailure
+			let silent = SettingsHandler.autoReconnect && !SettingsHandler.errorPrompts && !status.isPermanentFailure && !status.isScreenFailure
 			appNote("[stream] ended, status %d, %@", status.rawValue, localizedString(silent ? "silent" : "alert"))
 			if silent {
 				// silent: auto-reconnect spent its retries, dont nag with an alert

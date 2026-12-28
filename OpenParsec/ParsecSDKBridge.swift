@@ -76,6 +76,11 @@ final class ConnectionLog: ObservableObject {
 	private let lock = NSLock()
 	private var pending: [(at: Date, text: String)] = []
 	private var flushScheduled = false
+	private var saveScheduled = false
+	private let saving = DispatchQueue(label: "OpenParsec log", qos: .utility)
+	private static let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+	private let file = folder.appendingPathComponent("connection.log")
+	private let earlierFile = folder.appendingPathComponent("connection-earlier.log")
 	private let clock: DateFormatter = {
 		let f = DateFormatter()
 		f.dateFormat = "HH:mm:ss"
@@ -113,14 +118,38 @@ final class ConnectionLog: ObservableObject {
 			entries.removeFirst(entries.count - 200)
 		}
 		lines = entries.map(\.line).filter { !$0.message.isEmpty }
+		save()
+	}
+
+	/// The problem worth reporting is often from just before the app was closed.
+	private init() {
+		try? FileManager.default.removeItem(at: earlierFile)
+		try? FileManager.default.moveItem(at: file, to: earlierFile)
+	}
+
+	private func save() {
+		guard !saveScheduled else { return }
+		saveScheduled = true
+		DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [self] in
+			saveScheduled = false
+			let text = body()
+			saving.async { [file] in try? text.write(to: file, atomically: true, encoding: .utf8) }
+		}
 	}
 
 	func export(header: String) -> String {
+		var text = header + "\n\n" + body()
+		if let earlier = try? String(contentsOf: earlierFile, encoding: .utf8), !earlier.isEmpty {
+			text += "\nBefore the app was last opened:\n\n" + earlier
+		}
+		return text
+	}
+
+	private func body() -> String {
 		let stamp = DateFormatter()
 		stamp.locale = Locale(identifier: "en_US_POSIX")
 		stamp.dateFormat = "yyyy-MM-dd HH:mm:ss.SSS"
-		let body = entries.map { "[\(stamp.string(from: $0.at))] \($0.text)\($0.line.count > 1 ? " x\($0.line.count)" : "")" }
-		return ([header, ""] + body).joined(separator: "\n") + "\n"
+		return entries.map { "[\(stamp.string(from: $0.at))] \($0.text)\($0.line.count > 1 ? " x\($0.line.count)" : "")\n" }.joined()
 	}
 }
 
@@ -128,6 +157,60 @@ func appNote(_ key: String, _ arguments: CVarArg...) {
 	let diagnostic = String(format: key, locale: Locale(identifier: "en_US_POSIX"), arguments: arguments)
 	os_log("%{public}@", log: appLog, diagnostic)
 	ConnectionLog.shared.add(diagnostic)
+}
+
+/// Plays sound from the computer, but not before its picture. A computer whose screen is off can
+/// connect with no picture and send noise.
+private let soundArrived: ParsecAudioCallback = { pcm, frames, opaque in
+	guard let pcm else { return }
+	SoundCheck.note(pcm, Int(frames))
+	if CParsec.pictureArrived || CParsec.runningRenderer != .metal { audio_cb(pcm, frames, opaque) }
+}
+
+/// Describes the first sound of a connection in the log, for reports of noise.
+private enum SoundCheck {
+	private static let lock = NSLock()
+	private static var due: CFTimeInterval?
+	private static var reports = 0
+	private static var chunks = 0
+	private static var frames = 0
+	private static var repeats = 0
+	private static var loudest = 0
+	private static var previous: [Int16] = []
+
+	static func restart() {
+		lock.lock()
+		due = nil
+		reports = 0
+		lock.unlock()
+	}
+
+	static func note(_ pcm: UnsafePointer<Int16>, _ count: Int) {
+		lock.lock()
+		defer { lock.unlock() }
+		guard reports < 3, count > 0 else { return }
+		let now = CACurrentMediaTime()
+		guard let due else {
+			self.due = now + 5
+			chunks = 0
+			frames = 0
+			repeats = 0
+			loudest = 0
+			return
+		}
+		let chunk = Array(UnsafeBufferPointer(start: pcm, count: count * 2))
+		let peak = chunk.reduce(0) { max($0, abs(Int($1))) }
+		chunks += 1
+		frames += count
+		loudest = max(loudest, peak)
+		if peak > 0 && chunk == previous { repeats += 1 }
+		previous = chunk
+		guard now >= due else { return }
+		reports += 1
+		self.due = nil
+		appNote("[sound] %d chunks, %d%% of real time, loudest %d%%, %d repeated, %@", chunks, frames / 2400, loudest * 100 / 32768, repeats,
+			CParsec.pictureArrived ? "with a picture" : "no picture yet")
+	}
 }
 
 enum RendererType: Int {
@@ -263,6 +346,7 @@ class ParsecSDKBridge: ParsecService {
 
 	func connect(_ peerID: String) -> ParsecStatus {
 		CParsec.pictureArrived = false
+		SoundCheck.restart()
 		var decoders = [ParsecDecoder](repeating: ParsecDecoder(), count: 8)
 		let count = Int(ParsecGetDecoders(&decoders, UInt32(decoders.count)))
 		let list = decoders.prefix(count).map { d -> String in
@@ -431,7 +515,7 @@ class ParsecSDKBridge: ParsecService {
 
 	@discardableResult
 	func pollAudio(timeout: UInt32 = 16) -> ParsecStatus { // timeout in ms, 16 == 60 FPS, 8 == 120 FPS, etc.
-		return ParsecClientPollAudio(_parsec, audio_cb, timeout, _audioPtr)
+		return ParsecClientPollAudio(_parsec, soundArrived, timeout, _audioPtr)
 	}
 
 	var mousePositionRelative = false
