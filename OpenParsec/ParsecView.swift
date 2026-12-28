@@ -18,6 +18,7 @@ struct ParsecStatusBar: View {
 	@State var parsecViewController: ParsecViewController?
 	@State var wasDisconnected: Bool = true
 	@State var liveSince: CFTimeInterval?
+	@State var pictureDue: CFTimeInterval?
 	@State var streamSize = ""
 	@State var seenInterfaceChanges = NetworkWatcher.shared.interfaceChanges
 	let timer = Timer.publish(every: 0.5, on: .main, in: .common).autoconnect()
@@ -149,6 +150,8 @@ struct ParsecStatusBar: View {
 
 		if status != PARSEC_OK {
 			liveSince = nil
+			pictureDue = nil
+			if DataManager.model.noPicture { DataManager.model.noPicture = false }
 			waitingForStream = false
 			ParsecBackgroundManager.shared.onNextFrame = nil
 			holdFrame(true)
@@ -241,6 +244,14 @@ struct ParsecStatusBar: View {
 		if size != streamSize, pcs.decoder.0.width > 0 {
 			streamSize = size
 			appNote("[picture] stream is %@", size)
+		}
+
+		if CParsec.pictureArrived || CParsec.runningRenderer != .metal || pictureDue == nil {
+			pictureDue = CACurrentMediaTime() + 5
+			if DataManager.model.noPicture { DataManager.model.noPicture = false }
+		} else if CACurrentMediaTime() > pictureDue!, !DataManager.model.noPicture {
+			DataManager.model.noPicture = true
+			appNote("[picture] connected, but none has arrived")
 		}
 
 		if isReconnecting {
@@ -367,6 +378,10 @@ struct ParsecView: View {
 
 			if dataModel.isBlocked {
 				StreamHint(text: localizedString("Host is using the machine"))
+					.zIndex(2)
+			} else if dataModel.noPicture {
+				StreamHint(text: localizedString("No picture from the computer\nIts screen may be off. Tap to try to wake it."))
+					.allowsHitTesting(false)
 					.zIndex(2)
 			}
 

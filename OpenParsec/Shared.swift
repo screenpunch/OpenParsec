@@ -84,6 +84,7 @@ class SharedModel: ObservableObject {
 	@Published var output = "none"
 	@Published var displayConfigs: [ParsecDisplayConfig] = []
 	@Published var isBlocked = false
+	@Published var noPicture = false
 
 	func reset() {
 		resolutionX = 0
@@ -94,6 +95,7 @@ class SharedModel: ObservableObject {
 		output = "none"
 		displayConfigs = []
 		isBlocked = false
+		noPicture = false
 		encoderFPS = 0
 	}
 }
