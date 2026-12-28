@@ -230,7 +230,7 @@ class ParsecMetalRenderer: NSObject, MTKViewDelegate {
 			retryPresent()
 			return
 		}
-		if CACurrentMediaTime() - asked > 0.001 { skipToNewest() }
+		if newFrame && CACurrentMediaTime() - asked > 0.001 { skipToNewest() }
 		let pass = MTLRenderPassDescriptor()
 		pass.colorAttachments[0].texture = drawable.texture
 		pass.colorAttachments[0].loadAction = .clear
@@ -308,7 +308,7 @@ class ParsecMetalRenderer: NSObject, MTKViewDelegate {
 	/// and drawing every one of them would keep the picture late until the stream ends.
 	private func skipToNewest() {
 		for _ in 0..<8 {
-			guard CParsec.pollFrame(timeout: 0, callback: frameCallback, opaque: Unmanaged.passUnretained(self).toOpaque()) == PARSEC_OK else { return }
+			guard CParsec.pollFrame(timeout: 1, callback: frameCallback, opaque: Unmanaged.passUnretained(self).toOpaque()) == PARSEC_OK else { return }
 		}
 	}
 
