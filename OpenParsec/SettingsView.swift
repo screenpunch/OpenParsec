@@ -71,7 +71,7 @@ struct SettingsView: View {
 	static var versionInfo: String {
 		let info = Bundle.main.infoDictionary
 		let version = info?["CFBundleShortVersionString"] as? String ?? "Unknown version"
-		let commit = info?["GitCommitInfo"] as? String ?? "Unknown commit"
+		let commit = Bundle.main.url(forResource: "GitCommit", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "Unknown commit"
 		return localizedFormat("Version %@-%@", version, commit)
 	}
 }
