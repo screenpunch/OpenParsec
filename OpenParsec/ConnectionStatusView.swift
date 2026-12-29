@@ -10,6 +10,7 @@ struct ConnectionStatusView: View {
 
 	@ObservedObject private var settings = SettingsStore.shared
 	@State private var showDetails = false
+	@Environment(\.verticalSizeClass) private var height
 
 	var body: some View {
 		VStack(spacing: 20) {
@@ -18,6 +19,12 @@ struct ConnectionStatusView: View {
 					.font(.system(size: 40, weight: .medium))
 					.foregroundStyle(.secondary)
 			} else {
+				// The details need the room on a phone held sideways.
+				if height != .compact {
+					LogoMark(height: 72).padding(.bottom, 4)
+				} else if !showDetails {
+					LogoMark(height: 52)
+				}
 				ProgressView().controlSize(.large).tint(.white)
 			}
 			VStack(spacing: 6) {

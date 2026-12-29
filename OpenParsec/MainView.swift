@@ -36,6 +36,7 @@ struct MainView: View {
 
 	@State private var lastHostShown: String?
 	@Environment(\.dynamicTypeSize) private var textSize
+	@Environment(\.horizontalSizeClass) private var width
 
 	init(_ controller: ContentView?) {
 		self.controller = controller
@@ -105,6 +106,7 @@ struct MainView: View {
 				refreshHosts()
 				while isRefreshing { try? await Task.sleep(nanoseconds: 100_000_000) }
 			}
+			.logoToolbar(showsName: width == .regular)
 			.trailingToolbar {
 				Button("Refresh", systemImage: "arrow.clockwise", action: refreshHosts)
 					.disabled(isRefreshing)
@@ -581,12 +583,17 @@ private struct RecentHostCard: View {
 	let detail: String?
 	let connect: () -> Void
 
+	@Environment(\.verticalSizeClass) private var height
+	@Environment(\.dynamicTypeSize) private var textSize
+
 	var body: some View {
-		VStack(alignment: .leading, spacing: 20) {
-			HStack(alignment: .top, spacing: 16) {
+		// On a phone held sideways the full-width button would leave no room for the other computers.
+		let sideways = height == .compact && !textSize.isAccessibilitySize
+		AdaptiveStack(stacked: !sideways, spacing: 20, stackedSpacing: 20) {
+			HStack(alignment: sideways ? .center : .top, spacing: 16) {
 				Image(systemName: "desktopcomputer")
 					.font(.system(size: 30, weight: .medium))
-					.foregroundStyle(Color.accentColor)
+					.foregroundStyle(.white)
 					.accessibilityHidden(true)
 				VStack(alignment: .leading, spacing: 4) {
 					Text(host.hostname)
@@ -594,20 +601,22 @@ private struct RecentHostCard: View {
 						.lineLimit(2)
 					OnlineLabel(online: host.online)
 						.font(.subheadline)
-						.foregroundStyle(.secondary)
+						.foregroundStyle(.white.opacity(0.8))
 					if let detail {
-						Text(detail).font(.subheadline).foregroundStyle(.secondary)
+						Text(detail).font(.subheadline).foregroundStyle(.white.opacity(0.8))
 					}
 				}
 			}
+			.frame(maxWidth: .infinity, alignment: .leading)
 			Button(action: connect) {
-				Text("Connect").bold().frame(maxWidth: .infinity)
+				Text("Connect").bold().foregroundStyle(Color.iconPurple).frame(maxWidth: sideways ? 140 : .infinity)
 			}
-			.primaryActionStyle()
+			.primaryActionStyle(tint: .white)
 		}
 		.padding(20)
-		.frame(maxWidth: 560, alignment: .leading)
-		.background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 24, style: .continuous))
+		.frame(maxWidth: sideways ? .infinity : 560, alignment: .leading)
+		.foregroundStyle(.white)
+		.background(LinearGradient(colors: [.iconIndigo, .iconPurple], startPoint: .topLeading, endPoint: .bottomTrailing), in: .rect(cornerRadius: 24, style: .continuous))
 		.contentShape(.contextMenuPreview, .rect(cornerRadius: 24, style: .continuous))
 	}
 }

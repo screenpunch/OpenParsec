@@ -5,6 +5,9 @@ import SwiftUI
 // readable as text on black.
 extension Color {
 	static let accentFill = Color("AccentFill")
+	// The two ends of the app icon's background.
+	static let iconIndigo = Color(red: 0.13, green: 0, blue: 0.52)
+	static let iconPurple = Color(red: 0.36, green: 0, blue: 0.54)
 
 	// The raised pair of grays iOS uses in dark sheets, for settings shown over the stream. The
 	// normal black background would run into the black bars around the picture.
@@ -68,6 +71,31 @@ struct Navigation<Content: View>: View {
 	}
 }
 
+// The logo from the app icon. The artwork has wide empty margins, so this sizes the visible part.
+struct LogoMark: View {
+	let height: CGFloat
+
+	var body: some View {
+		Image("IconTransparent")
+			.resizable()
+			.frame(width: height * 1.5, height: height * 1.5)
+			.frame(width: height * 0.66, height: height)
+			.accessibilityHidden(true)
+	}
+}
+
+// The app's name in the lettering of the launch screen.
+struct Wordmark: View {
+	let height: CGFloat
+
+	var body: some View {
+		Image("LogoShadow")
+			.resizable()
+			.frame(width: height * 1588 / 238, height: height)
+			.accessibilityLabel(Text(verbatim: "OpenParsec"))
+	}
+}
+
 // Lets the glass shapes inside turn into each other.
 struct GlassGroup<Content: View>: View {
 	@ViewBuilder let content: Content
@@ -114,7 +142,7 @@ extension View {
 		})
 	}
 
-	// Toolbar content can't contain an `if` before iOS 16, so these two choose between whole toolbars.
+	// Toolbar content can't contain an `if` before iOS 16, so these choose between whole toolbars.
 
 	// Closes a sheet whose changes apply right away, so there is nothing to confirm.
 	@ViewBuilder
@@ -127,6 +155,27 @@ extension View {
 		}
 		#else
 		toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
+		#endif
+	}
+
+	// The logo in the leading corner, without the glass that buttons get.
+	@ViewBuilder
+	func logoToolbar(showsName: Bool) -> some View {
+		let logo = HStack(spacing: 10) {
+			LogoMark(height: 28)
+			if showsName { Wordmark(height: 17) }
+		}
+		// The bar centers anything narrower than a button, which would miss the title's margin.
+		.frame(minWidth: 44, alignment: .leading)
+		.padding(.leading, UIDevice.current.userInterfaceIdiom == .pad ? 10 : 0)
+		#if compiler(>=6.2)
+		if #available(iOS 26, *) {
+			toolbar { ToolbarItem(placement: .topBarLeading) { logo }.sharedBackgroundVisibility(.hidden) }
+		} else {
+			toolbar { ToolbarItem(placement: .topBarLeading) { logo } }
+		}
+		#else
+		toolbar { ToolbarItem(placement: .topBarLeading) { logo } }
 		#endif
 	}
 
@@ -151,11 +200,11 @@ extension View {
 	}
 
 	// The main action on a screen. Its label should fill the width.
-	func primaryActionStyle() -> some View {
+	func primaryActionStyle(tint: Color = .accentFill) -> some View {
 		buttonStyle(.borderedProminent)
 			.buttonBorderShape(.capsule)
 			.controlSize(.large)
-			.tint(.accentFill)
+			.tint(tint)
 	}
 
 	// Buttons floating over a dimmed screen.

@@ -14,6 +14,7 @@ struct LoginView: View {
 
 	private enum Field { case email, password, code }
 	@FocusState private var focus: Field?
+	@Environment(\.verticalSizeClass) private var height
 
 	init(_ controller: ContentView?) {
 		self.controller = controller
@@ -22,13 +23,14 @@ struct LoginView: View {
 	var body: some View {
 		GeometryReader { screen in
 			ScrollView {
-				VStack(spacing: 28) {
+				// A phone on its side is too short for one column.
+				AdaptiveStack(stacked: height != .compact, spacing: 48, stackedSpacing: 28) {
 					VStack(spacing: 12) {
-						Image("IconTransparent")
-							.resizable()
-							.scaledToFit()
-							.frame(width: 88, height: 88)
-							.accessibilityHidden(true)
+						VStack(spacing: height == .compact ? 12 : 18) {
+							LogoMark(height: height == .compact ? 64 : 84)
+							Wordmark(height: height == .compact ? 20 : 26)
+						}
+						.padding(.bottom, height == .compact ? 8 : 20)
 						Text(presentTFAAlert ? "Enter your code" : "Sign in to Parsec")
 							.font(.title.bold())
 						Text(presentTFAAlert
@@ -37,11 +39,12 @@ struct LoginView: View {
 							.foregroundStyle(.secondary)
 					}
 					.multilineTextAlignment(.center)
+					.frame(maxWidth: .infinity)
 					if presentTFAAlert { codeForm } else { accountForm }
 				}
 				.disabled(isLoading)
 				.padding(24)
-				.frame(maxWidth: 440)
+				.frame(maxWidth: height == .compact ? 760 : 440)
 				.frame(maxWidth: .infinity)
 				.frame(minHeight: screen.size.height)
 			}
