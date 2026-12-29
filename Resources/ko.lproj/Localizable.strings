@@ -416,5 +416,5 @@
 "Without the buttons, tap with three fingers for the keyboard. Turn on Menu Edge Swipe to reach the menu." = "버튼을 숨긴 경우 세 손가락으로 탭하여 키보드를 엽니다. 메뉴를 열려면 가장자리 스와이프를 켜세요.";
 "Your computer keeps sending frames when nothing on screen changes. Uses more data." = "화면에 변화가 없어도 컴퓨터가 계속 프레임을 전송합니다. 데이터를 더 많이 사용합니다.";
 "Best match" = "자동 맞춤";
-"Best match asks your computer for a common size that suits this screen. Your computer's display has to support the size and frame rate, and a Mac always keeps its own size." = "자동 맞춤은 이 화면에 알맞은 일반적인 해상도를 컴퓨터에 요청합니다. 컴퓨터 디스플레이가 해당 해상도와 프레임 속도를 지원해야 하며, Mac은 항상 자체 해상도를 유지합니다.";
-"Your computer kept its own size, %@ × %@" = "컴퓨터가 자체 해상도 %@ × %@을(를) 유지했습니다";
+"Best match gives a Windows PC a common size that suits this screen. Parsec can't change a Mac's resolution." = "자동 맞춤은 Windows PC의 해상도를 이 화면에 알맞은 일반적인 크기로 바꿉니다. Mac의 해상도는 Parsec에서 바꿀 수 없습니다.";
+"Parsec can't change this computer's resolution\nThat's normal for a Mac" = "Parsec에서 이 컴퓨터의 해상도를 바꿀 수 없습니다\nMac에서는 정상입니다";

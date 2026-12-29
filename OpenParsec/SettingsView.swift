@@ -21,7 +21,7 @@ struct SettingsView: View {
 					} header: {
 						Text("Picture")
 					} footer: {
-						Text("Best match asks your computer for a common size that suits this screen. Your computer's display has to support the size and frame rate, and a Mac always keeps its own size.")
+						Text("Best match gives a Windows PC a common size that suits this screen. Parsec can't change a Mac's resolution.")
 					}
 					Section("Controls") {
 						page("Touch & Pointer", "hand.point.up.left", value: settings.cursorMode == .direct ? "Direct" : "Touchpad") { PointerSettings() }

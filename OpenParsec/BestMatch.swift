@@ -22,7 +22,7 @@ enum BestMatch {
 	private static let savedKey = "bestMatch"
 
 	private(set) static var size = PictureSize.own
-	static var onKeptOwnSize: ((PictureSize) -> Void)?
+	static var onKeptOwnSize: (() -> Void)?
 
 	private static var computer = ""
 	private static var tried: [PictureSize] = []
@@ -90,7 +90,7 @@ enum BestMatch {
 		} else {
 			size = .own
 			saved = .own
-			onKeptOwnSize?(seen)
+			onKeptOwnSize?()
 		}
 		DataManager.model.resolutionX = size.width
 		DataManager.model.resolutionY = size.height

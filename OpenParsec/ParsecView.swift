@@ -562,9 +562,9 @@ struct ParsecView: View {
 			}
 		}
 
-		BestMatch.onKeptOwnSize = { size in
-			withAnimation { hint.wrappedValue = localizedFormat("Your computer kept its own size, %@ × %@", String(size.width), String(size.height)) }
-			DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+		BestMatch.onKeptOwnSize = {
+			withAnimation { hint.wrappedValue = localizedString("Parsec can't change this computer's resolution\nThat's normal for a Mac") }
+			DispatchQueue.main.asyncAfter(deadline: .now() + 6) {
 				withAnimation { hint.wrappedValue = nil }
 			}
 		}
