@@ -230,19 +230,20 @@ extension View {
 
 	// Controls floating over the stream. Shapes with the same id morph into each other. The tint is
 	// the 35% dimming Apple recommends over bright content: a white remote desktop would otherwise
-	// leave the smaller text too faint.
+	// leave the smaller text too faint. Fading is a clearer glass, because glass at less than full
+	// opacity gets no touches.
 	@ViewBuilder
-	func glassControls(cornerRadius: CGFloat, id: String, in namespace: Namespace.ID, interactive: Bool = false) -> some View {
+	func glassControls(cornerRadius: CGFloat, id: String, in namespace: Namespace.ID, interactive: Bool = false, faded: Bool = false) -> some View {
 		let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
 		#if compiler(>=6.2)
 		if #available(iOS 26, *) {
-			glassEffect(.regular.tint(.black.opacity(0.35)).interactive(interactive), in: shape)
+			glassEffect((faded ? Glass.clear : .regular).tint(.black.opacity(faded ? 0.3 : 0.35)).interactive(interactive), in: shape)
 				.glassEffectID(id, in: namespace)
 		} else {
-			background(.regularMaterial, in: shape)
+			background(faded ? .ultraThinMaterial : .regularMaterial, in: shape)
 		}
 		#else
-		background(.regularMaterial, in: shape)
+		background(faded ? .ultraThinMaterial : .regularMaterial, in: shape)
 		#endif
 	}
 

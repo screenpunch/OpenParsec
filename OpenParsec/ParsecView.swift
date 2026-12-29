@@ -39,10 +39,10 @@ struct ParsecStatusBar: View {
 	var body: some View {
 		if SettingsHandler.alwaysShowStatus, !showMenu {
 			StreamStatsBar(stats: stats)
-				// Beside the floating buttons, which take the top left corner.
-				.padding(.leading, SettingsHandler.koreanKeyboard ? 176 : 128)
-				.padding([.top, .trailing], 12)
-				.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+				// Leaves the side with the buttons free, in case they are at the top.
+				.padding(SettingsStore.shared.buttonsOnLeft ? .leading : .trailing, 56)
+				.padding(12)
+				.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: SettingsStore.shared.buttonsOnLeft ? .topTrailing : .topLeading)
 				.clearOfWindowControls(.leading, sizeToFit: true)
 				.allowsHitTesting(false)
 				.zIndex(1)
@@ -330,7 +330,9 @@ struct ParsecView: View {
 	@State var showMenu: Bool = false
 	@Namespace var glass
 	@State var menuHeight: CGFloat = 0
+	@State var buttonsFaded: Bool = false
 	@AppStorage("menuSwipeHintShown") var menuSwipeHintShown: Bool = false
+	@AppStorage("moveHintShown") var moveHintShown: Bool = false
 
 	@State var showKeyboard: Bool = false
 	@State var zoomEnabled: Bool = false
@@ -668,10 +670,12 @@ struct ParsecView: View {
 	func offerHint(always: Bool = false) {
 		let menu = hideOverlay && (always || !menuSwipeHintShown)
 		let keyboard = hideKeyboardButton && (always || !keyboardHintShown)
-		guard menu || keyboard else { return }
+		let move = !moveHintShown && !(hideOverlay && hideKeyboardButton)
+		guard menu || keyboard || move else { return }
 		if menu { menuSwipeHintShown = true }
 		if keyboard { keyboardHintShown = true }
-		let text = [menu ? localizedString("Swipe from the left edge for the menu") : nil, keyboard ? localizedString("Tap with three fingers to show or hide the keyboard") : nil].compactMap { $0 }.joined(separator: "\n")
+		if move { moveHintShown = true }
+		let text = [menu ? localizedString("Swipe from the left edge for the menu") : nil, keyboard ? localizedString("Tap with three fingers to show or hide the keyboard") : nil, move ? localizedString("Drag the buttons to move them") : nil].compactMap { $0 }.joined(separator: "\n")
 		withAnimation { hint = text }
 		DispatchQueue.main.asyncAfter(deadline: .now() + (menu && keyboard ? 6 : 4)) {
 			withAnimation { hint = nil }

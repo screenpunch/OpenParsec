@@ -30,6 +30,9 @@ final class SettingsStore: ObservableObject {
 			"scrollSensitivity": 1.5,
 			"preferredFramesPerSecond": 60,
 			"showKeyboardButton": true,
+			"buttonsOnLeft": false,
+			// A phone held upright has nothing but black there, within reach of the thumb.
+			"buttonsHeight": UIDevice.current.userInterfaceIdiom == .phone ? 0.75 : 0.5,
 			"autoKeyboard": false,
 			"alwaysShowStatus": false,
 			"showRenderStats": false,
@@ -179,6 +182,18 @@ final class SettingsStore: ObservableObject {
 		get { defaults.bool(forKey: "showKeyboardButton") }
 		set { store(newValue, "showKeyboardButton") }
 	}
+
+	// Where the menu and keyboard buttons were dragged to: a side, and how far down it from 0 to 1.
+	var buttonsOnLeft: Bool {
+		get { defaults.bool(forKey: "buttonsOnLeft") }
+		set { store(newValue, "buttonsOnLeft") }
+	}
+
+	var buttonsHeight: Double {
+		get { defaults.double(forKey: "buttonsHeight") }
+		set { store(newValue, "buttonsHeight") }
+	}
+
 	var autoKeyboard: Bool {
 		get { defaults.bool(forKey: "autoKeyboard") }
 		set { store(newValue, "autoKeyboard") }

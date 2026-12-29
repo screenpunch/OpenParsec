@@ -173,6 +173,63 @@ private struct MenuChoice<Value: Hashable>: View {
 	}
 }
 
+private extension View {
+	// Puts the view where the buttons are. The height is a share of the free space, so whatever is placed there fits.
+	func placedWithButtons(in space: CGSize) -> some View {
+		let settings = SettingsStore.shared
+		let onLeft = settings.buttonsOnLeft, height = settings.buttonsHeight
+		return alignmentGuide(.leading) { onLeft ? 0 : $0.width - space.width }
+			.alignmentGuide(.top) { ($0.height - space.height) * height }
+			.frame(width: space.width, height: space.height, alignment: .topLeading)
+	}
+}
+
+// Can be dragged along either side of the screen, and fades while it isn't used.
+private struct MovableButtons<Content: View>: View {
+	let space: CGSize
+	let keyboardShown: Bool
+	@Binding var faded: Bool
+	@ViewBuilder let content: Content
+
+	@ObservedObject private var settings = SettingsStore.shared
+	@GestureState(resetTransaction: Transaction(animation: .snappy)) private var drag = CGSize.zero
+	@State private var size = CGSize.zero
+	@State private var hovered = false
+
+	private var inUse: Bool { drag != .zero || hovered || UIAccessibility.isVoiceOverRunning }
+
+	var body: some View {
+		content
+			.background(GeometryReader { own in
+				Color.clear
+					.onAppear { size = own.size }
+					.onChange(of: own.size) { size = $0 }
+			})
+			.onHover { hovered = $0 }
+			.offset(drag)
+			// Ahead of the buttons, or letting go would also press the one under the finger.
+			.highPriorityGesture(DragGesture(minimumDistance: 8, coordinateSpace: .global)
+				.updating($drag) { value, drag, _ in drag = value.translation }
+				.onEnded { drop(at: $0.predictedEndTranslation) })
+			.placedWithButtons(in: space)
+			.task(id: [inUse, keyboardShown]) {
+				withAnimation { faded = false }
+				guard !inUse, (try? await Task.sleep(nanoseconds: 3_000_000_000)) != nil else { return }
+				withAnimation(.easeInOut(duration: 0.6)) { faded = true }
+			}
+	}
+
+	private func drop(at moved: CGSize) {
+		let free = CGSize(width: space.width - size.width, height: space.height - size.height)
+		let x = (settings.buttonsOnLeft ? 0 : free.width) + moved.width
+		let y = free.height * settings.buttonsHeight + moved.height
+		withAnimation(.snappy) {
+			settings.buttonsOnLeft = x < free.width / 2
+			if free.height > 0 { settings.buttonsHeight = min(max(y / free.height, 0), 1) }
+		}
+	}
+}
+
 // MARK: - Controls over the stream
 
 extension ParsecView {
@@ -186,20 +243,25 @@ extension ParsecView {
 					.accessibilityHidden(true)
 					.transition(.passthroughRemoval())
 			}
-			GlassGroup {
-				if showMenu {
-					menuPanel.clearOfWindowControls(.top).transition(.passthroughRemoval())
-				} else if !showSettings && (!hideOverlay || !hideKeyboardButton) {
-					floatingButtons.clearOfWindowControls(.leading).transition(.passthroughRemoval())
+			GeometryReader { space in
+				GlassGroup {
+					if showMenu {
+						menuPanel
+							.placedWithButtons(in: space.size)
+							.transition(.passthroughRemoval())
+					} else if !showSettings && (!hideOverlay || !hideKeyboardButton) {
+						MovableButtons(space: space.size, keyboardShown: showKeyboard, faded: $buttonsFaded) { floatingButtons }
+							.transition(.passthroughRemoval())
+					}
 				}
 			}
+			.padding(12)
+			.clearOfWindowControls(.top, sizeToFit: true)
 		}
-		.padding(12)
-		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 	}
 
 	private var floatingButtons: some View {
-		HStack(spacing: 0) {
+		VStack(spacing: 0) {
 			if !hideOverlay {
 				floatingButton("Menu", "slider.horizontal.3") { setMenu(true) }
 			}
@@ -214,18 +276,20 @@ extension ParsecView {
 			}
 		}
 		.buttonStyle(.plain)
-		.padding(.horizontal, 2)
-		.glassControls(cornerRadius: 22, id: "controls", in: glass, interactive: true)
+		.opacity(buttonsFaded ? 0.7 : 1)
+		.padding(.vertical, 2)
+		.glassControls(cornerRadius: 22, id: "controls", in: glass, interactive: true, faded: buttonsFaded)
 	}
 
 	private func floatingButton(_ title: LocalizedStringKey, _ icon: String, action: @escaping () -> Void) -> some View {
 		Button(action: action) {
 			Image(systemName: icon)
 				.font(.system(size: 17, weight: .medium))
-				.frame(width: 46, height: 44)
+				.frame(width: 44, height: 46)
 				.contentShape(.rect)
 		}
 		.accessibilityLabel(title)
+		.accessibilityAction(named: "Move to the Other Side") { settingsStore.buttonsOnLeft.toggle() }
 	}
 
 	private func setMenu(_ shown: Bool) {
