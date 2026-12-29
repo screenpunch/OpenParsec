@@ -114,35 +114,63 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	var lastDisplayScale: CGFloat = 0
 	var displayScale: CGFloat { max(1, view.window?.screen.nativeScale ?? view.traitCollection.displayScale) }
 
-	// Magic Keyboard trackpads are not always reported as a GCMouse. Without one, locking the pointer
-	// would leave nothing to read, so follow the system pointer (hidden over the stream) instead.
-	var followsSystemPointer: Bool { GCMouse.mice().isEmpty }
+	// Locking the pointer is only a request, which iPadOS can refuse. A GCMouse has nothing to say then,
+	// and Magic Keyboard trackpads are not always reported as one. Follow the system pointer (hidden
+	// over the stream) in both cases.
+	private var pointerLocked: Bool { viewIfLoaded?.window?.windowScene?.pointerLockState?.isLocked == true }
+	var followsSystemPointer: Bool { !pointerLocked || GCMouse.mice().isEmpty }
 
 	// False while the menu, settings or a message is over the picture. The pointer is let go then, so a
 	// mouse can reach them and the window controls, and its clicks stay off the computer.
-	var ownsScreen = true {
-		didSet {
-			guard ownsScreen != oldValue else { return }
-			gamePadController.mousePaused = !ownsScreen
-			setPointerButtons([])
-			pointerInteraction?.invalidate()
-			for controller in [self, parent].compactMap({ $0 }) {
-				controller.setNeedsUpdateOfPrefersPointerLocked()
-				controller.setNeedsUpdateOfHomeIndicatorAutoHidden()
-			}
-		}
-	}
+	private(set) var ownsScreen = true
+	private var wantsPointer = true
+	private var pointerRelease: DispatchWorkItem?
 	private var pointerInteraction: UIPointerInteraction?
 
-	override var prefersPointerLocked: Bool { ownsScreen && !followsSystemPointer }
+	override var prefersPointerLocked: Bool { wantsPointer && !GCMouse.mice().isEmpty }
+
+	func setOwnsScreen(_ owns: Bool, reconnecting: Bool = false) {
+		pointerRelease?.cancel()
+		if owns != ownsScreen {
+			ownsScreen = owns
+			setPointerButtons([])
+			pointerInteraction?.invalidate()
+			setNeedsUpdateOfHomeIndicatorAutoHidden()
+			parent?.setNeedsUpdateOfHomeIndicatorAutoHidden()
+		}
+		guard reconnecting && !owns else {
+			setWantsPointer(owns)
+			return
+		}
+		// Most reconnects take a few seconds. Keep the pointer for those, iPadOS may not lock it again.
+		let release = DispatchWorkItem { [weak self] in self?.setWantsPointer(false) }
+		pointerRelease = release
+		DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: release)
+	}
+
+	private func setWantsPointer(_ wants: Bool) {
+		guard wants != wantsPointer || (wants && !pointerLocked) else { return }
+		wantsPointer = wants
+		requestPointerLock()
+	}
+
+	private func requestPointerLock(tries: Int = 4) {
+		setNeedsUpdateOfPrefersPointerLocked()
+		parent?.setNeedsUpdateOfPrefersPointerLocked()
+		DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+			guard let self, self.viewIfLoaded?.window != nil else { return }
+			self.notePointer()
+			if tries > 1, self.prefersPointerLocked, !self.pointerLocked { self.requestPointerLock(tries: tries - 1) }
+		}
+	}
 
 	private var heldPointerButtons: UIEvent.ButtonMask = []
 	private var lastHoverPoint: CGPoint?
 	private var lastPointerScroll: CGFloat = 0
 	private var relativeMotion = WholeSteps()
 
-	var onPointerNotCaptured: (() -> Void)?
-	private var pointerHintShown = false
+	private var lastPointerNote = ""
+	private let inputNotes: [Notification.Name] = [.GCKeyboardDidConnect, .GCKeyboardDidDisconnect, UIWindow.didBecomeKeyNotification, UIWindow.didResignKeyNotification]
 
 	override var prefersHomeIndicatorAutoHidden: Bool { ownsScreen }
 
@@ -170,6 +198,8 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		}
 
 		self.gamePadController = GamepadController()
+		gamePadController.acceptsMouse = { [weak self] in self?.ownsScreen == true }
+		gamePadController.followsSystemPointer = { [weak self] in self?.followsSystemPointer == true }
 		self.touchController = TouchController()
 	}
 
@@ -459,10 +489,11 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 			parent.setChildForHomeIndicatorAutoHidden(self)
 			parent.setChildViewControllerForPointerLock(self)
 		}
-		NotificationCenter.default.addObserver(self, selector: #selector(pointerLockMayChange), name: UIPointerLockState.didChangeNotification, object: nil)
+		NotificationCenter.default.addObserver(self, selector: #selector(pointerLockChanged), name: UIPointerLockState.didChangeNotification, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(miceChanged), name: .GCMouseDidConnect, object: nil)
 		NotificationCenter.default.addObserver(self, selector: #selector(miceChanged), name: .GCMouseDidDisconnect, object: nil)
-		pointerLockMayChange()
+		for name in inputNotes { NotificationCenter.default.addObserver(self, selector: #selector(notePointer), name: name, object: nil) }
+		requestPointerLock()
 		if keyboardVisible {
 			becomeFirstResponder()
 		}
@@ -488,6 +519,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 		NotificationCenter.default.removeObserver(self, name: UIPointerLockState.didChangeNotification, object: nil)
 		NotificationCenter.default.removeObserver(self, name: .GCMouseDidConnect, object: nil)
 		NotificationCenter.default.removeObserver(self, name: .GCMouseDidDisconnect, object: nil)
+		for name in inputNotes { NotificationCenter.default.removeObserver(self, name: name, object: nil) }
 	}
 	
 	
@@ -1286,14 +1318,12 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 		positionCursorOverlay()
 	}
 
-	// MARK: - Trackpad without a GCMouse
+	// MARK: - Mouse or trackpad without a pointer lock
 
 	@objc private func miceChanged() {
 		setPointerButtons([])
 		lastHoverPoint = nil
-		setNeedsUpdateOfPrefersPointerLocked()
-		parent?.setNeedsUpdateOfPrefersPointerLocked()
-		pointerLockMayChange()
+		requestPointerLock()
 	}
 
 	@objc private func handleHover(_ gesture: UIHoverGestureRecognizer) {
@@ -1329,7 +1359,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	}
 
 	func parsecPointerUpdated(at point: CGPoint, buttons: UIEvent.ButtonMask) {
-		guard followsSystemPointer else { return }
+		guard followsSystemPointer, ownsScreen else { return }
 		movePointer(to: point)
 		setPointerButtons(buttons)
 	}
@@ -1362,18 +1392,21 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 		CParsec.sendMouseDelta(step.x, step.y)
 	}
 
-	@objc private func pointerLockMayChange() {
-		DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.checkPointerLock() }
+	@objc private func pointerLockChanged() {
+		setPointerButtons([])
+		lastHoverPoint = nil
+		notePointer()
 	}
 
-	private func checkPointerLock() {
-		guard !pointerHintShown, ownsScreen, UIDevice.current.userInterfaceIdiom == .pad, GCMouse.current != nil,
-			  let scene = view.window?.windowScene, scene.activationState == .foregroundActive,
-			  view.window?.rootViewController?.presentedViewController == nil,
-			  scene.pointerLockState?.isLocked != true else { return }
-		pointerHintShown = true
-		appNote("[input] mouse connected, pointer not locked")
-		onPointerNotCaptured?()
+	@objc private func notePointer() {
+		guard UIDevice.current.userInterfaceIdiom == .pad else { return }
+		let window = viewIfLoaded?.window
+		let note = "[input] keyboard \(GCKeyboard.coalesced == nil ? "none" : "connected"), mice \(GCMouse.mice().count), "
+			+ "pointer \(pointerLocked ? "locked" : prefersPointerLocked ? "lock refused" : "free"), "
+			+ "window \(window?.isKeyWindow == true ? "has" : "lost") the keys"
+		guard note != lastPointerNote else { return }
+		lastPointerNote = note
+		appNote("%@", note)
 	}
 
 	private func clampToContent(_ p: CGPoint) -> CGPoint {

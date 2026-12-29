@@ -21,8 +21,11 @@ struct WholeSteps {
 class GamepadController {
 	// Trackpad scrolling can reach the app twice: as a gesture and through GCMouse.
 	static var lastTrackpadScroll: CFTimeInterval = 0
-	// Set while something covers the picture. Releases still go through, so no button stays held.
-	var mousePaused = false
+	// False while something covers the picture. Releases still go through, so no button stays held.
+	var acceptsMouse: () -> Bool = { true }
+	// The view reads movement and the two main buttons from the system pointer while this is true.
+	var followsSystemPointer: () -> Bool = { false }
+	private var usesMouse: Bool { acceptsMouse() && !followsSystemPointer() }
 	private static var trackpadScrolling: Bool { CACurrentMediaTime() - lastTrackpadScroll < 0.25 }
 
     private let maximumControllerCount: Int = 1
@@ -115,35 +118,35 @@ class GamepadController {
 		for mouse in GCMouse.mice() {
 			mice.insert(mouse)
 			mouse.mouseInput?.leftButton.pressedChangedHandler = { [weak self] (_: GCControllerButtonInput, _: Float, pressed: Bool) in
-				guard ParsecBackgroundManager.shared.hasActiveConnection, !pressed || self?.mousePaused != true else { return }
+				guard ParsecBackgroundManager.shared.hasActiveConnection, !pressed || self?.usesMouse == true else { return }
 				CParsec.sendMouseClickMessage(MOUSE_L, pressed)
 				}
 			mouse.mouseInput?.rightButton?.pressedChangedHandler = { [weak self] (_: GCControllerButtonInput, _: Float, pressed: Bool) in
 				// pointer-lock toggles on the connect/disconnect view swap can synthesize a button edge
 				// with no real input — dont forward it unless a session is actually live
-				guard ParsecBackgroundManager.shared.hasActiveConnection, !pressed || self?.mousePaused != true else { return }
+				guard ParsecBackgroundManager.shared.hasActiveConnection, !pressed || self?.usesMouse == true else { return }
 				CParsec.sendMouseClickMessage(MOUSE_R, pressed)
 				}
 			mouse.mouseInput?.middleButton?.pressedChangedHandler = { [weak self] (_: GCControllerButtonInput, _: Float, pressed: Bool) in
-				guard ParsecBackgroundManager.shared.hasActiveConnection, !pressed || self?.mousePaused != true else { return }
+				guard ParsecBackgroundManager.shared.hasActiveConnection, !pressed || self?.acceptsMouse() == true else { return }
 				CParsec.sendMouseClickMessage(MOUSE_MIDDLE, pressed)
 				}
 			for (index, button) in (mouse.mouseInput?.auxiliaryButtons ?? []).prefix(2).enumerated() {
 				let target = index == 0 ? MOUSE_X1 : MOUSE_X2
 				button.pressedChangedHandler = { [weak self] (_: GCControllerButtonInput, _: Float, pressed: Bool) in
-					guard ParsecBackgroundManager.shared.hasActiveConnection, !pressed || self?.mousePaused != true else { return }
+					guard ParsecBackgroundManager.shared.hasActiveConnection, !pressed || self?.acceptsMouse() == true else { return }
 					CParsec.sendMouseClickMessage(target, pressed)
 				}
 			}
 			var motion = WholeSteps()
 			mouse.mouseInput?.mouseMovedHandler = { [weak self] (_: GCMouseInput, dx: Float, dy: Float) in
-				guard self?.mousePaused != true else { return }
+				guard self?.usesMouse == true else { return }
 				let speed = Float(SettingsHandler.mouseSensitivity) / 1.25
 				if let step = motion.take(dx * speed, -dy * speed) { CParsec.sendMouseDelta(step.x, step.y) }
 			}
 			var accumulatedScrollX: Float = 0
 			mouse.mouseInput?.scroll.yAxis.valueChangedHandler = { [weak self] (_: GCControllerAxisInput, value: Float) in
-				guard !Self.trackpadScrolling, self?.mousePaused != true else { return }
+				guard !Self.trackpadScrolling, self?.acceptsMouse() == true else { return }
 				accumulatedScrollX += SettingsHandler.reverseScrollDirection ? -value : value
 				let wheelX = Int32(accumulatedScrollX)
 				accumulatedScrollX -= Float(wheelX)
@@ -153,7 +156,7 @@ class GamepadController {
 			}
 			var accumulatedScrollY: Float = 0
 			mouse.mouseInput?.scroll.xAxis.valueChangedHandler = { [weak self] (_: GCControllerAxisInput, value: Float) in
-				guard !Self.trackpadScrolling, self?.mousePaused != true else { return }
+				guard !Self.trackpadScrolling, self?.acceptsMouse() == true else { return }
 				accumulatedScrollY += SettingsHandler.reverseScrollDirection ? -value : value
 				let wheelY = Int32(accumulatedScrollY)
 				accumulatedScrollY -= Float(wheelY)

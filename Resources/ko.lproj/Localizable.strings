@@ -166,7 +166,6 @@
 "Move to the Other Side" = "반대쪽으로 이동";
 "Tap with three fingers to show or hide the keyboard" = "세 손가락으로 탭해 키보드를 표시하거나 숨기세요.";
 "Part of the screen is under the keyboard\nDrag ↕︎ to move it into view" = "키보드가 화면 일부를 가리고 있습니다.\n↕︎ 표시를 드래그해 가려진 부분을 화면 안으로 옮기세요.";
-"The mouse is not captured\nUse the app full screen, with no app in Slide Over" = "마우스 입력이 앱에 연결되지 않았습니다.\n다른 앱을 Slide Over로 띄우지 말고 앱을 전체 화면으로 사용하세요.";
 "Waiting for the stream..." = "스트림을 기다리는 중…";
 "For a host on the same Wi-Fi, allow OpenParsec in Settings → Privacy & Security → Local Network, then retry. If access is already allowed, check guest Wi-Fi/client isolation, VPN routing, and the host firewall. A working cellular connection does not confirm LAN access." = "같은 Wi-Fi에 연결된 호스트라면 설정 > 개인정보 보호 및 보안 > 로컬 네트워크에서 OpenParsec의 접근을 허용한 뒤 다시 시도하세요. 이미 허용되어 있다면 게스트 Wi-Fi의 기기 간 통신 차단, VPN 경로, 호스트 방화벽을 확인하세요. 셀룰러 데이터 연결이 된다고 해서 로컬 네트워크 접근까지 허용된 것은 아닙니다.";
 

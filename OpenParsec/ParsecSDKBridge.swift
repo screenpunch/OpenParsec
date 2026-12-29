@@ -376,6 +376,7 @@ class ParsecSDKBridge: ParsecService {
 		self.startBackgroundTask()
 		didReleaseOnConnect = false
 		didSetDimensions = false
+		inputNoted = [:]
 
 		let status = ParsecClientConnect(_parsec, &parsecClientCfg, NetworkHandler.clinfo?.session_id, peerID)
 
@@ -412,10 +413,27 @@ class ParsecSDKBridge: ParsecService {
 		return status
 	}
 
+	private var inputNoted: [String: Int32] = [:]
+
 	private func send(_ message: inout ParsecMessage) {
 		// Hardware keyboards, mice and controllers keep reporting input behind the lock screen.
 		guard !AppLock.shared.isLocked || message.type == MESSAGE_RELEASE else { return }
-		ParsecClientSendMessage(_parsec, &message)
+		noteInput(message.type, ParsecClientSendMessage(_parsec, &message))
+	}
+
+	// Logs the first input of each kind in a connection and any change in how it goes, for reports of
+	// a dead keyboard or trackpad. Never which key.
+	private func noteInput(_ type: ParsecMessageType, _ status: ParsecStatus) {
+		let kind: String
+		switch type {
+		case MESSAGE_KEYBOARD: kind = "key"
+		case MESSAGE_MOUSE_BUTTON: kind = "click"
+		case MESSAGE_MOUSE_MOTION: kind = "movement"
+		default: return
+		}
+		guard Thread.isMainThread, inputNoted[kind] != status.rawValue else { return }
+		inputNoted[kind] = status.rawValue
+		appNote("[input] %@ sent, status %d", kind, status.rawValue)
 	}
 
 	func sendReleaseMessage() {
