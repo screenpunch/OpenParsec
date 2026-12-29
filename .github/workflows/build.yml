@@ -23,7 +23,8 @@ permissions:
 jobs:
   build:
     name: Build using xcodebuild command
-    runs-on: xcode-27
+    # The Apple silicon machines are often unavailable, which cancels the build after 15 minutes.
+    runs-on: macos-26-intel
     env:
       scheme: OpenParsec
       archive_path: archive
@@ -34,7 +35,7 @@ jobs:
     steps:
       - uses: maxim-lobanov/setup-xcode@ed7a3b1fda3918c0306d1b724322adc0b8cc0a90 # v1
         with:
-          xcode-version: "27.3"
+          xcode-version: "26.6"
       - name: Checkout
         uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3
         with:
