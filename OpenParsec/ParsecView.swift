@@ -319,6 +319,7 @@ struct ParsecView: View {
 	@State var hint: String?
 	@State var showMenu: Bool = false
 	@Namespace var glass
+	@State var menuHeight: CGFloat = 0
 	@AppStorage("menuSwipeHintShown") var menuSwipeHintShown: Bool = false
 
 	@State var showKeyboard: Bool = false

@@ -31,33 +31,14 @@ struct StreamStatsBar: View {
 	var body: some View {
 		if let sample = stats.sample {
 			VStack(spacing: 2) {
-				ViewThatFits(in: .horizontal) {
-					HStack(spacing: 14) {
-						item("Network", sample.delayText)
-						item("Decode", localizedFormat("%@ ms", String(format: "%.1f", sample.decode)))
-						item("Encode", localizedFormat("%@ ms", String(format: "%.1f", sample.encode)))
-						item("Queue", String(sample.queued))
-						item("Draw", sample.rateText)
-						if sample.hostRate > 0 { item("Host", localizedFormat("%@ fps", String(sample.hostRate))) }
-						Text(sample.bitrateText)
-						Text(verbatim: "\(sample.sizeText) \(sample.format)")
-						Text(sample.path).foregroundStyle(.secondary)
-						warning(sample)
+				if #available(iOS 16, *) {
+					ViewThatFits(in: .horizontal) {
+						fullRow(sample)
+						mediumRow(sample)
+						shortRow(sample)
 					}
-					HStack(spacing: 14) {
-						item("Network", sample.delayText)
-						item("Decode", localizedFormat("%@ ms", String(format: "%.1f", sample.decode)))
-						Text(sample.rateText)
-						Text(sample.bitrateText)
-						Text(sample.sizeText)
-						warning(sample)
-					}
-					HStack(spacing: 14) {
-						Text(sample.delayText)
-						Text(sample.rateText)
-						Text(sample.bitrateText)
-						warning(sample)
-					}
+				} else {
+					shortRow(sample)
 				}
 				if !stats.render.isEmpty {
 					Text(stats.render).foregroundStyle(.secondary).lineLimit(2)
@@ -69,6 +50,41 @@ struct StreamStatsBar: View {
 			.padding(.horizontal, 12)
 			.padding(.vertical, 5)
 			.background(.regularMaterial, in: .rect(cornerRadius: 10, style: .continuous))
+		}
+	}
+
+	private func fullRow(_ sample: StreamStats.Sample) -> some View {
+		HStack(spacing: 14) {
+			item("Network", sample.delayText)
+			item("Decode", localizedFormat("%@ ms", String(format: "%.1f", sample.decode)))
+			item("Encode", localizedFormat("%@ ms", String(format: "%.1f", sample.encode)))
+			item("Queue", String(sample.queued))
+			item("Draw", sample.rateText)
+			if sample.hostRate > 0 { item("Host", localizedFormat("%@ fps", String(sample.hostRate))) }
+			Text(sample.bitrateText)
+			Text(verbatim: "\(sample.sizeText) \(sample.format)")
+			Text(sample.path).foregroundStyle(.secondary)
+			warning(sample)
+		}
+	}
+
+	private func mediumRow(_ sample: StreamStats.Sample) -> some View {
+		HStack(spacing: 14) {
+			item("Network", sample.delayText)
+			item("Decode", localizedFormat("%@ ms", String(format: "%.1f", sample.decode)))
+			Text(sample.rateText)
+			Text(sample.bitrateText)
+			Text(sample.sizeText)
+			warning(sample)
+		}
+	}
+
+	private func shortRow(_ sample: StreamStats.Sample) -> some View {
+		HStack(spacing: 14) {
+			Text(sample.delayText)
+			Text(sample.rateText)
+			Text(sample.bitrateText)
+			warning(sample)
 		}
 	}
 
@@ -113,10 +129,10 @@ private struct MenuTile: View {
 			VStack(spacing: 6) {
 				Image(systemName: icon)
 					.font(.system(size: 20, weight: .medium))
-					.contentTransition(.symbolEffect(.replace))
+					.replacesSymbolSmoothly()
 					.foregroundStyle(isOn ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
 					.frame(width: 52, height: 52)
-					.background(isOn ? AnyShapeStyle(Color.accentFill) : AnyShapeStyle(.fill.secondary), in: .circle)
+					.background(isOn ? AnyShapeStyle(Color.accentFill) : AnyShapeStyle(Color(.secondarySystemFill)), in: .circle)
 				Text(title)
 					.font(.caption2)
 					.lineLimit(1)
@@ -168,13 +184,13 @@ extension ParsecView {
 					.ignoresSafeArea()
 					.onTapGesture { setMenu(false) }
 					.accessibilityHidden(true)
-					.transition(PassthroughRemoval())
+					.transition(.passthroughRemoval())
 			}
 			GlassGroup {
 				if showMenu {
-					menuPanel.transition(PassthroughRemoval())
+					menuPanel.transition(.passthroughRemoval())
 				} else if !showSettings && (!hideOverlay || !hideKeyboardButton) {
-					floatingButtons.transition(PassthroughRemoval())
+					floatingButtons.transition(.passthroughRemoval())
 				}
 			}
 		}
@@ -220,9 +236,14 @@ extension ParsecView {
 	private var menuPanel: some View {
 		VStack(spacing: 0) {
 			menuHeader
-			ViewThatFits(in: .vertical) {
-				menuBody
-				ScrollView { menuBody }
+			if #available(iOS 16, *) {
+				ViewThatFits(in: .vertical) {
+					menuBody
+					ScrollView { menuBody }
+				}
+			} else {
+				ScrollView { menuBody.onHeightChange { menuHeight = $0 } }
+					.frame(maxHeight: menuHeight)
 			}
 			HStack(spacing: 10) {
 				Button(action: openSettings) {
@@ -260,7 +281,7 @@ extension ParsecView {
 				Image(systemName: "xmark")
 					.font(.system(size: 13, weight: .bold))
 					.frame(width: 32, height: 32)
-					.background(.fill.secondary, in: .circle)
+					.background(Color(.secondarySystemFill), in: .circle)
 					.padding(6)
 					.contentShape(.rect)
 			}
@@ -301,7 +322,7 @@ extension ParsecView {
 				}
 			}
 			// Concentric with the panel: its 28 points less the 16 of padding.
-			.background(.fill.tertiary, in: .rect(cornerRadius: 12, style: .continuous))
+			.background(Color(.tertiarySystemFill), in: .rect(cornerRadius: 12, style: .continuous))
 		}
 		.buttonStyle(.plain)
 		.padding(.top, 14)
@@ -319,13 +340,13 @@ extension ParsecView {
 				Color.black.opacity(0.35)
 					.ignoresSafeArea()
 					.onTapGesture(perform: closeSettings)
-					.transition(PassthroughRemoval())
+					.transition(.passthroughRemoval())
 				SettingsView(overStream: true, close: closeSettings)
 					.frame(maxWidth: 420, maxHeight: 760)
 					.clipConcentric(minimum: 28)
 					.shadow(color: .black.opacity(0.5), radius: 30)
 					.padding(10)
-					.transition(PassthroughRemoval(offset: 440))
+					.transition(.passthroughRemoval(offset: 440))
 			}
 		}
 		.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)

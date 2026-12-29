@@ -20,32 +20,34 @@ struct LoginView: View {
 	}
 
 	var body: some View {
-		ScrollView {
-			VStack(spacing: 28) {
-				VStack(spacing: 12) {
-					Image("IconTransparent")
-						.resizable()
-						.scaledToFit()
-						.frame(width: 88, height: 88)
-						.accessibilityHidden(true)
-					Text(presentTFAAlert ? "Enter your code" : "Sign in to Parsec")
-						.font(.title.bold())
-					Text(presentTFAAlert
-						? "Open your authenticator app and type the 6-digit code for Parsec."
-						: "Use your Parsec account to see your computers.")
-						.foregroundStyle(.secondary)
+		GeometryReader { screen in
+			ScrollView {
+				VStack(spacing: 28) {
+					VStack(spacing: 12) {
+						Image("IconTransparent")
+							.resizable()
+							.scaledToFit()
+							.frame(width: 88, height: 88)
+							.accessibilityHidden(true)
+						Text(presentTFAAlert ? "Enter your code" : "Sign in to Parsec")
+							.font(.title.bold())
+						Text(presentTFAAlert
+							? "Open your authenticator app and type the 6-digit code for Parsec."
+							: "Use your Parsec account to see your computers.")
+							.foregroundStyle(.secondary)
+					}
+					.multilineTextAlignment(.center)
+					if presentTFAAlert { codeForm } else { accountForm }
 				}
-				.multilineTextAlignment(.center)
-				if presentTFAAlert { codeForm } else { accountForm }
+				.disabled(isLoading)
+				.padding(24)
+				.frame(maxWidth: 440)
+				.frame(maxWidth: .infinity)
+				.frame(minHeight: screen.size.height)
 			}
-			.disabled(isLoading)
-			.padding(24)
-			.frame(maxWidth: 440)
-			.frame(maxWidth: .infinity)
-			.containerRelativeFrame(.vertical) { height, _ in height }
+			.bouncesOnlyWhenScrollable()
+			.dismissesKeyboardOnScroll()
 		}
-		.scrollBounceBehavior(.basedOnSize)
-		.scrollDismissesKeyboard(.interactively)
 		.background(Color(.systemBackground))
 		.alert("Login Failed", isPresented: $showAlert) {
 			Button("OK", role: .cancel) { }
@@ -91,7 +93,7 @@ struct LoginView: View {
 				.font(.title2.monospacedDigit())
 				.multilineTextAlignment(.center)
 				.focused($focus, equals: .code)
-				.onChange(of: inputTFA) { _, code in
+				.onChange(of: inputTFA) { code in
 					if code.count == 6, code.allSatisfy(\.isNumber), !isLoading { authenticate(code) }
 				}
 				.padding(14)

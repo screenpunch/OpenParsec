@@ -7,7 +7,7 @@ struct SettingsView: View {
 	@ObservedObject private var settings = SettingsStore.shared
 
 	var body: some View {
-		NavigationStack {
+		Navigation {
 			Form {
 				Group {
 					Section {
@@ -66,10 +66,10 @@ struct SettingsView: View {
 			.navigationTitle(title)
 			.navigationBarTitleDisplayMode(.inline)
 		} label: {
-			LabeledContent {
-				if let value { Text(value) }
-			} label: {
+			HStack {
 				Label(title, systemImage: icon)
+				Spacer(minLength: 8)
+				if let value { Text(value).foregroundStyle(.secondary) }
 			}
 		}
 	}
@@ -85,7 +85,7 @@ struct SettingsView: View {
 private extension View {
 	@ViewBuilder
 	func raisedForm(_ raised: Bool) -> some View {
-		if raised { scrollContentBackground(.hidden).background(Color.raisedBackground) } else { self }
+		if #available(iOS 16, *), raised { scrollContentBackground(.hidden).background(Color.raisedBackground) } else { self }
 	}
 }
 
@@ -121,8 +121,10 @@ private struct SliderRow: View {
 
 	var body: some View {
 		VStack(alignment: .leading, spacing: 6) {
-			LabeledContent(title) {
-				Text("\(value, specifier: "%.1f")×").monospacedDigit()
+			HStack {
+				Text(title)
+				Spacer(minLength: 8)
+				Text("\(value, specifier: "%.1f")×").monospacedDigit().foregroundStyle(.secondary)
 			}
 			Slider(value: $value, in: range, step: step) { Text(title) }
 				.tint(.accentFill)
@@ -249,7 +251,11 @@ private struct OverlaySettings: View {
 			Toggle("Show Menu Button", isOn: Binding(get: { !settings.noOverlay }, set: { settings.noOverlay = !$0 }))
 			Toggle("Show Keyboard Button", isOn: $settings.showKeyboardButton)
 		} footer: {
-			Text("Without the buttons, swipe in from the left edge for the menu and tap with three fingers for the keyboard.")
+			switch settings.menuSwipeEdge {
+			case .left: Text("Without the buttons, swipe in from the left edge for the menu and tap with three fingers for the keyboard.")
+			case .right: Text("Without the buttons, swipe in from the right edge for the menu and tap with three fingers for the keyboard.")
+			case .off: Text("Without the buttons, tap with three fingers for the keyboard. Turn on Menu Edge Swipe to reach the menu.")
+			}
 		}
 		Section {
 			ChoiceRow("Menu Edge Swipe", selection: $settings.menuSwipeEdge, options: [

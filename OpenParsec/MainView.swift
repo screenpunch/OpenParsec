@@ -55,13 +55,13 @@ struct MainView: View {
 	}
 
 	var body: some View {
-		NavigationStack {
+		Navigation {
 			ScrollView {
 				VStack(alignment: .leading, spacing: 24) {
 					if sessionExpired {
-						NoticeRow(text: "Your Parsec session expired", action: "Sign In", perform: logout)
+						NoticeRow(text: localizedString("Your Parsec session expired"), action: "Sign In", perform: logout)
 					} else if let refreshError {
-						NoticeRow(text: LocalizedStringKey(refreshError), action: "Retry", perform: refreshHosts)
+						NoticeRow(text: refreshError, action: "Retry", perform: refreshHosts)
 					}
 					if let recentHost {
 						RecentHostCard(host: recentHost, detail: detail(recentHost), connect: reconnectLastHost)
@@ -133,7 +133,7 @@ struct MainView: View {
 		.sheet(isPresented: $inAccount) {
 			AccountView(user: userInfo, friends: friends, logout: logout)
 		}
-		.alert(showConnectionHelp ? "Connection failed" : LocalizedStringKey(baseAlertText), isPresented: $showBaseAlert) {
+		.alert(Text(verbatim: showConnectionHelp ? localizedString("Connection failed") : baseAlertText), isPresented: $showBaseAlert) {
 			if showConnectionHelp {
 				Button("Open App Settings") {
 					if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
@@ -158,13 +158,22 @@ struct MainView: View {
 		if refreshedAt == nil {
 			ProgressView().controlSize(.large)
 		} else {
-			ContentUnavailableView {
-				Label("No computers online", systemImage: "desktopcomputer.trianglebadge.exclamationmark")
-			} description: {
-				Text("Turn on hosting in the Parsec app on your computer, and sign in there with the same account.")
-			} actions: {
+			VStack(spacing: 16) {
+				Image(systemName: "desktopcomputer.trianglebadge.exclamationmark")
+					.font(.system(size: 48))
+					.foregroundStyle(.secondary)
+					.accessibilityHidden(true)
+				VStack(spacing: 6) {
+					Text("No computers online").font(.title2.bold())
+					Text("Turn on hosting in the Parsec app on your computer, and sign in there with the same account.")
+						.font(.subheadline)
+						.foregroundStyle(.secondary)
+				}
+				.multilineTextAlignment(.center)
 				Button("Refresh", action: refreshHosts).buttonStyle(.bordered)
 			}
+			.padding(32)
+			.frame(maxWidth: 440)
 		}
 	}
 
@@ -619,9 +628,8 @@ private struct HostRow: View {
 	var body: some View {
 		let large = textSize.isAccessibilitySize
 		// The largest text sizes need the whole width for the name.
-		let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 10)) : AnyLayout(HStackLayout(spacing: 14))
 		Button(action: connect) {
-			layout {
+			AdaptiveStack(stacked: large, spacing: 14, stackedSpacing: 10) {
 				Image(systemName: "desktopcomputer")
 					.font(.title3)
 					.foregroundStyle(Color.accentColor)
@@ -651,7 +659,7 @@ private struct HostRow: View {
 }
 
 private struct NoticeRow: View {
-	let text: LocalizedStringKey
+	let text: String
 	let action: LocalizedStringKey
 	let perform: () -> Void
 

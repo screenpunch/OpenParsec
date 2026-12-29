@@ -76,10 +76,10 @@ private struct ConnectionLogPanel: View {
 			.frame(maxWidth: .infinity, alignment: .leading)
 			.textSelection(.enabled)
 			.padding(14)
-			.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+			.onHeightChange { contentHeight = $0 }
 		}
-		.defaultScrollAnchor(.bottom)
-		.scrollBounceBehavior(.basedOnSize)
+		.startsAtBottom()
+		.bouncesOnlyWhenScrollable()
 		// As tall as its lines, until there are too many to show at once.
 		.frame(maxWidth: 560, maxHeight: min(contentHeight, 280))
 		// Rows scrolling out of view fade instead of being cut through. At rest this only covers the padding.
@@ -105,8 +105,7 @@ private struct ConnectionLogRow: View {
 	var body: some View {
 		let large = textSize.isAccessibilitySize
 		// The largest text sizes need the whole width for the message.
-		let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 6))
-		layout {
+		AdaptiveStack(stacked: large, alignment: .firstTextBaseline, spacing: 6, stackedSpacing: 2) {
 			HStack(alignment: .firstTextBaseline, spacing: 6) {
 				Text(line.time)
 					.monospacedDigit()

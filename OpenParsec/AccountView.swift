@@ -9,7 +9,7 @@ struct AccountView: View {
 	@State private var confirmLogout = false
 
 	var body: some View {
-		NavigationStack {
+		Navigation {
 			List {
 				if let user {
 					Section {

@@ -20,14 +20,51 @@ extension Color {
 }
 
 // Slides or fades out without catching taps meant for what is underneath.
-struct PassthroughRemoval: Transition {
+private struct PassthroughRemoval: ViewModifier {
+	let shown: Bool
 	var offset: CGFloat = 0
 
-	func body(content: Content, phase: TransitionPhase) -> some View {
+	func body(content: Content) -> some View {
 		content
-			.opacity(phase.isIdentity ? 1 : 0)
-			.offset(x: phase.isIdentity || UIAccessibility.isReduceMotionEnabled ? 0 : offset)
-			.allowsHitTesting(phase.isIdentity)
+			.opacity(shown ? 1 : 0)
+			.offset(x: shown || UIAccessibility.isReduceMotionEnabled ? 0 : offset)
+			.allowsHitTesting(shown)
+	}
+}
+
+extension AnyTransition {
+	static func passthroughRemoval(offset: CGFloat = 0) -> AnyTransition {
+		.modifier(active: PassthroughRemoval(shown: false, offset: offset), identity: PassthroughRemoval(shown: true))
+	}
+}
+
+// Side by side, or stacked when the text is too large for that.
+struct AdaptiveStack<Content: View>: View {
+	let stacked: Bool
+	var alignment = VerticalAlignment.center
+	let spacing: CGFloat
+	let stackedSpacing: CGFloat
+	@ViewBuilder let content: Content
+
+	var body: some View {
+		if stacked {
+			VStack(alignment: .leading, spacing: stackedSpacing) { content }
+		} else {
+			HStack(alignment: alignment, spacing: spacing) { content }
+		}
+	}
+}
+
+// NavigationStack, back to iOS 15.
+struct Navigation<Content: View>: View {
+	@ViewBuilder let content: Content
+
+	var body: some View {
+		if #available(iOS 16, *) {
+			NavigationStack { content }
+		} else {
+			NavigationView { content }.navigationViewStyle(.stack)
+		}
 	}
 }
 
@@ -66,6 +103,34 @@ struct GlassGroup<Content: View>: View {
 }
 
 extension View {
+	@ViewBuilder
+	func bouncesOnlyWhenScrollable() -> some View {
+		if #available(iOS 16.4, *) { scrollBounceBehavior(.basedOnSize) } else { self }
+	}
+
+	@ViewBuilder
+	func dismissesKeyboardOnScroll() -> some View {
+		if #available(iOS 16, *) { scrollDismissesKeyboard(.interactively) } else { self }
+	}
+
+	@ViewBuilder
+	func startsAtBottom() -> some View {
+		if #available(iOS 17, *) { defaultScrollAnchor(.bottom) } else { self }
+	}
+
+	@ViewBuilder
+	func replacesSymbolSmoothly() -> some View {
+		if #available(iOS 17, *) { contentTransition(.symbolEffect(.replace)) } else { self }
+	}
+
+	func onHeightChange(_ action: @escaping (CGFloat) -> Void) -> some View {
+		background(GeometryReader { proxy in
+			Color.clear
+				.onAppear { action(proxy.size.height) }
+				.onChange(of: proxy.size.height, perform: action)
+		})
+	}
+
 	// The main action on a screen. Its label should fill the width.
 	func primaryActionStyle() -> some View {
 		buttonStyle(.borderedProminent)
