@@ -118,7 +118,23 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	// would leave nothing to read, so follow the system pointer (hidden over the stream) instead.
 	var followsSystemPointer: Bool { GCMouse.mice().isEmpty }
 
-	override var prefersPointerLocked: Bool { !followsSystemPointer }
+	// False while the menu, settings or a message is over the picture. The pointer is let go then, so a
+	// mouse can reach them and the window controls, and its clicks stay off the computer.
+	var ownsScreen = true {
+		didSet {
+			guard ownsScreen != oldValue else { return }
+			gamePadController.mousePaused = !ownsScreen
+			setPointerButtons([])
+			pointerInteraction?.invalidate()
+			for controller in [self, parent].compactMap({ $0 }) {
+				controller.setNeedsUpdateOfPrefersPointerLocked()
+				controller.setNeedsUpdateOfHomeIndicatorAutoHidden()
+			}
+		}
+	}
+	private var pointerInteraction: UIPointerInteraction?
+
+	override var prefersPointerLocked: Bool { ownsScreen && !followsSystemPointer }
 
 	private var heldPointerButtons: UIEvent.ButtonMask = []
 	private var lastHoverPoint: CGPoint?
@@ -128,9 +144,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 	var onPointerNotCaptured: (() -> Void)?
 	private var pointerHintShown = false
 
-	override var prefersHomeIndicatorAutoHidden: Bool {
-		return true
-	}
+	override var prefersHomeIndicatorAutoHidden: Bool { ownsScreen }
 
 	init() {
 		super.init(nibName: nil, bundle: nil)
@@ -314,6 +328,7 @@ class ParsecViewController: UIViewController, UIScrollViewDelegate, ParsecTouchI
 
 		let pointerInteraction = UIPointerInteraction(delegate: self)
 		view.addInteraction(pointerInteraction)
+		self.pointerInteraction = pointerInteraction
 
 		view.isMultipleTouchEnabled = true
 		view.isUserInteractionEnabled = true
@@ -1282,7 +1297,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	}
 
 	@objc private func handleHover(_ gesture: UIHoverGestureRecognizer) {
-		guard followsSystemPointer else { return }
+		guard followsSystemPointer, ownsScreen else { return }
 		if gesture.state == .began || gesture.state == .changed {
 			movePointer(to: gesture.location(in: view))
 		} else {
@@ -1352,7 +1367,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 	}
 
 	private func checkPointerLock() {
-		guard !pointerHintShown, UIDevice.current.userInterfaceIdiom == .pad, GCMouse.current != nil,
+		guard !pointerHintShown, ownsScreen, UIDevice.current.userInterfaceIdiom == .pad, GCMouse.current != nil,
 			  let scene = view.window?.windowScene, scene.activationState == .foregroundActive,
 			  view.window?.rootViewController?.presentedViewController == nil,
 			  scene.pointerLockState?.isLocked != true else { return }
@@ -1572,7 +1587,7 @@ extension ParsecViewController: UIGestureRecognizerDelegate {
 
 extension ParsecViewController: UIPointerInteractionDelegate {
 	func pointerInteraction(_ interaction: UIPointerInteraction, styleFor region: UIPointerRegion) -> UIPointerStyle? {
-		return UIPointerStyle.hidden()
+		return ownsScreen ? UIPointerStyle.hidden() : nil
 	}
 
 	func pointerInteraction(_ inter: UIPointerInteraction, regionFor request: UIPointerRegionRequest, defaultRegion: UIPointerRegion) -> UIPointerRegion? {

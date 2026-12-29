@@ -341,6 +341,7 @@ struct ParsecView: View {
 	@State var preferH265: Bool = true
 	@State var isReconnecting: Bool = false
 	@State var connectionLost: Bool = false
+	@State var ended: Bool = false
 	@State var showSettings: Bool = false
 	@State var decoderAtOpen: DecoderPref = .h264
 	@State var fpsAtOpen: Int = 0
@@ -380,7 +381,6 @@ struct ParsecView: View {
 		ZStack {
 
 			UIViewControllerWrapper(self.parsecViewController)
-				.prefersPersistentSystemOverlaysHidden()
 				.ignoresSafeArea()
 				.zIndex(1)
 
@@ -420,7 +420,12 @@ struct ParsecView: View {
 			streamSettings
 				.zIndex(20)
 		}
-		.statusBarHidden(SettingsHandler.hideStatusBar)
+		.statusBarHidden(pictureOnly && SettingsHandler.hideStatusBar)
+		.systemOverlaysHidden(pictureOnly)
+		.onChange(of: pictureOnly) { parsecViewController.ownsScreen = $0 }
+		.onChange(of: showDCAlert) { shown in
+			if shown { ended = true }
+		}
 		.alert(isPresented: $showDCAlert) {
 			Alert(title: Text(DCAlertText),
 				  message: DCAlertText == localizedString("No network connection") ? Text("Reconnect once you're back online") : nil,
@@ -468,6 +473,12 @@ struct ParsecView: View {
 			disconnect(isBackgroundDisconnect: true)
 		}
 		.background(Color.black.ignoresSafeArea())
+	}
+
+	// The picture has the screen to itself only while it is live with nothing over it. The menu, settings
+	// and every connection message bring back the status bar, the window controls and the pointer.
+	var pictureOnly: Bool {
+		!(ended || showMenu || showSettings || isReconnecting || connectionLost || waitingForNetwork || dataModel.noPicture)
 	}
 
 	var overlayTitle: String {
@@ -653,6 +664,7 @@ struct ParsecView: View {
 
 	func reconnectTo(_ peerId: String) {
 		isReconnecting = true
+		ended = false
 		ParsecBackgroundManager.shared.reconnectAttempts = 0
 		parsecViewController.resetKeyState()
 		CParsec.reconnect(peerId)
@@ -695,6 +707,9 @@ struct ParsecView: View {
 
 	func disconnect(isBackgroundDisconnect: Bool = false) {
 		appNote(isBackgroundDisconnect ? "[stream] disconnect in the background" : "[stream] disconnect")
+		// Before the list appears, so nothing depends on this view being torn down in time.
+		ended = true
+		parsecViewController.ownsScreen = false
 		parsecViewController.setKeyboardVisible(false)
 		if !isBackgroundDisconnect {
 			ParsecBackgroundManager.shared.endSession()
@@ -787,9 +802,9 @@ struct ParsecView: View {
 
 // from https://github.com/utmapp/UTM/blob/117e3a962f2f46f7d847632d65fa7a85a2bb0cfa/Platform/iOS/VMWindowView.swift#L314
 private extension View {
-	func prefersPersistentSystemOverlaysHidden() -> some View {
+	func systemOverlaysHidden(_ hidden: Bool) -> some View {
 		if #available(iOS 16, *) {
-			return self.persistentSystemOverlays(.hidden)
+			return self.persistentSystemOverlays(hidden ? .hidden : .automatic)
 		} else {
 			return self
 		}
