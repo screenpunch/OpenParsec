@@ -13,8 +13,38 @@ vertex VOut vs(uint vid [[vertex_id]], constant float4 &crop [[buffer(0)]]) {
 	o.uv = crop.xy + p * crop.zw;
 	return o;
 }
+// Catmull-Rom. Averaging the nearest four pixels blurs text when it is enlarged, and leaves some strokes
+// thinner than others when it is shrunk.
+static half cubic(half x) {
+	x = abs(x);
+	return x < 1.0h ? (1.5h * x - 2.5h) * x * x + 1.0h : x < 2.0h ? ((-0.5h * x + 2.5h) * x - 4.0h) * x + 2.0h : 0.0h;
+}
+static float brightness(texture2d<float> t, sampler s, float2 uv, float2 perPixel) {
+	float2 size = float2(t.get_width(), t.get_height());
+	float2 step = clamp(perPixel * size, 1.0, 2.0);
+	float2 at = uv * size - 0.5;
+	float2 first = ceil(at - 2.0 * step);
+	half2 from = half2((first - at) / step), by = half2(1.0 / step);
+	int2 pairs = int2(ceil(2.0 * step));
+	half4 across[4];
+	for (int i = 0; i < pairs.x; i++) {
+		half a = cubic(from.x + by.x * half(2 * i)), b = cubic(from.x + by.x * half(2 * i + 1));
+		across[i] = half4(a, b, b, a);
+	}
+	half sum = 0.0h, total = 0.0h;
+	for (int j = 0; j < pairs.y; j++) {
+		half a = cubic(from.y + by.y * half(2 * j)), b = cubic(from.y + by.y * half(2 * j + 1));
+		for (int i = 0; i < pairs.x; i++) {
+			half4 weights = across[i] * half4(b, b, a, a); // the order gather returns its four pixels in
+			sum += dot(weights, half4(t.gather(s, (first + 1.0 + 2.0 * float2(i, j)) / size)));
+			total += dot(weights, half4(1.0h));
+		}
+	}
+	return sum / total;
+}
 fragment float4 fs(VOut in [[stage_in]], texture2d<float> yt [[texture(0)]], texture2d<float> ct [[texture(1)]], sampler s [[sampler(0)]]) {
-	float y = (yt.sample(s, in.uv).r - 0.0625) * 1.164;
+	float2 perPixel = abs(float2(dfdx(in.uv.x), dfdy(in.uv.y)));
+	float y = (brightness(yt, s, in.uv, perPixel) - 0.0625) * 1.164;
 	float2 c = ct.sample(s, in.uv).rg - 0.5;
 	return float4(y + 1.793 * c.y, y - 0.213 * c.x - 0.533 * c.y, y + 2.112 * c.x, 1.0);
 }
@@ -76,6 +106,7 @@ class ParsecMetalRenderer: NSObject, MTKViewDelegate {
 	private var shownCount = 0
 	private var collectStats = SettingsHandler.showRenderStats
 	private var gpuErrorSeen = false
+	private var secondsDrawn = 0
 
 	init?(_ device: MTLDevice, _ updateImage: @escaping () -> Void) {
 		guard let queue = device.makeCommandQueue() else { return nil }
@@ -108,6 +139,7 @@ class ParsecMetalRenderer: NSObject, MTKViewDelegate {
 		lastArrival = 0
 		lastShownArrival = 0
 		lock.lock()
+		secondsDrawn = 0
 		redraw = true
 		lock.unlock()
 	}
@@ -249,8 +281,8 @@ class ParsecMetalRenderer: NSObject, MTKViewDelegate {
 			switch SettingsHandler.videoScaling {
 			case .fit:
 				let s = min(d.width / frameSize.width, d.height / frameSize.height)
-				w = frameSize.width * s
-				h = frameSize.height * s
+				w = (frameSize.width * s).rounded()
+				h = (frameSize.height * s).rounded()
 			case .fill:
 				let s = max(d.width / frameSize.width, d.height / frameSize.height)
 				let fx = Float(d.width / (frameSize.width * s))
@@ -259,7 +291,7 @@ class ParsecMetalRenderer: NSObject, MTKViewDelegate {
 			case .stretch:
 				break
 			}
-			enc.setViewport(MTLViewport(originX: Double((d.width - w) / 2), originY: Double((d.height - h) / 2), width: Double(w), height: Double(h), znear: 0, zfar: 1))
+			enc.setViewport(MTLViewport(originX: Double(((d.width - w) / 2).rounded(.down)), originY: Double(((d.height - h) / 2).rounded(.down)), width: Double(w), height: Double(h), znear: 0, zfar: 1))
 			enc.setVertexBytes(&crop, length: MemoryLayout<SIMD4<Float>>.size, index: 0)
 			enc.setRenderPipelineState(pipeline)
 			enc.setFragmentTexture(p.y, index: 0)
@@ -284,12 +316,11 @@ class ParsecMetalRenderer: NSObject, MTKViewDelegate {
 		#endif
 		cb.present(drawable)
 		let sem = inFlight
-		let collect = collectStats
 		cb.addCompletedHandler { [weak self] cb in
 			sem.signal()
 			guard let self = self else { return }
 			self.lock.lock()
-			if collect && cb.error == nil {
+			if cb.error == nil {
 				self.gpu += cb.gpuEndTime - cb.gpuStartTime
 				self.gpuCount += 1
 			}
@@ -327,7 +358,10 @@ class ParsecMetalRenderer: NSObject, MTKViewDelegate {
 		if elapsed <= 2 {
 			lock.lock()
 			let line = collectStats ? statsLine(elapsed) : ""
+			if gpuCount >= 20 { secondsDrawn += 1 }
+			let gpuTime = secondsDrawn == 5 && gpuCount >= 20 ? gpu * 1000 / Double(gpuCount) : nil
 			lock.unlock()
+			if let gpuTime { appNote("[render] %.1f ms of graphics time a frame, %d fps", gpuTime, SettingsHandler.frameRate) }
 			let rate = Double(drawnFrames) / elapsed
 			DispatchQueue.main.async {
 				CParsec.drawRate = rate
