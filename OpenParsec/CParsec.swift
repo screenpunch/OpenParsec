@@ -34,9 +34,7 @@ enum ParsecResolution: String, CaseIterable, Hashable {
 
 	var width: Int {
 		switch self {
-		case .best:
-			return BestMatch.size.width
-		case .host:
+		case .best, .host:
 			return 0
 		case .client:
 			return ParsecResolution.clientSize.width
@@ -75,9 +73,7 @@ enum ParsecResolution: String, CaseIterable, Hashable {
 
 	var height: Int {
 		switch self {
-		case .best:
-			return BestMatch.size.height
-		case .host:
+		case .best, .host:
 			return 0
 		case .client:
 			return ParsecResolution.clientSize.height
@@ -113,6 +109,8 @@ enum ParsecResolution: String, CaseIterable, Hashable {
 			return 768
 		}
 	}
+
+	var size: PictureSize { PictureSize(width: width, height: height) }
 
 	// rawValue is what gets saved, so the labels are kept apart from it.
 	var title: String {

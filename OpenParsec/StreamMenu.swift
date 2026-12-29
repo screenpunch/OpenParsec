@@ -307,9 +307,9 @@ extension ParsecView {
 				}
 			}
 			VStack(spacing: 0) {
-				MenuChoice(title: "Resolution", current: settingsStore.resolution.title,
-					selection: Binding(get: { settingsStore.resolution }, set: { changeResolution(res: $0) }),
-					options: ParsecResolution.resolutions.map { (label: $0.title, value: $0) })
+				MenuChoice(title: "Resolution", current: BestMatch.shown().title,
+					selection: Binding(get: { BestMatch.shown() }, set: { changeResolution(res: $0) }),
+					options: BestMatch.offered().map { (label: $0.title, value: $0) })
 				separator
 				MenuChoice(title: "Bitrate", current: settingsStore.bitrate == 0 ? "Computer's default" : localizedFormat("%d Mbps", settingsStore.bitrate),
 					selection: Binding(get: { settingsStore.bitrate }, set: { changeBitRate(bitrate: $0) }),

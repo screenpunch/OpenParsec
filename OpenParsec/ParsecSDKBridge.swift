@@ -356,16 +356,16 @@ class ParsecSDKBridge: ParsecService {
 		}
 		appNote("[decoder] %@", list.joined(separator: ", "))
 
+		let size = BestMatch.asked
 		var parsecClientCfg = ParsecClientConfig()
 		parsecClientCfg.video.0.decoderIndex = 1
-        // Use saved resolution from SettingsHandler
-		parsecClientCfg.video.0.resolutionX = Int32(SettingsHandler.resolution.width)
-		parsecClientCfg.video.0.resolutionY = Int32(SettingsHandler.resolution.height)
+		parsecClientCfg.video.0.resolutionX = Int32(size.width)
+		parsecClientCfg.video.0.resolutionY = Int32(size.height)
 		parsecClientCfg.video.0.decoderH265 = SettingsHandler.decoder == .h265
 
 		parsecClientCfg.video.1.decoderIndex = 1
-		parsecClientCfg.video.1.resolutionX = Int32(SettingsHandler.resolution.width)
-		parsecClientCfg.video.1.resolutionY = Int32(SettingsHandler.resolution.height)
+		parsecClientCfg.video.1.resolutionX = Int32(size.width)
+		parsecClientCfg.video.1.resolutionY = Int32(size.height)
 		parsecClientCfg.video.1.decoderH265 = SettingsHandler.decoder == .h265
 
 		parsecClientCfg.mediaContainer = 0
@@ -563,19 +563,16 @@ class ParsecSDKBridge: ParsecService {
 				let videoConfig = config.video.first
 				DispatchQueue.main.async {
 					if let cfg = videoConfig {
-						DataManager.model.resolutionX = cfg.resolutionX
-						DataManager.model.resolutionY = cfg.resolutionY
 						DataManager.model.bitrate = cfg.encoderMaxBitrate
 						DataManager.model.encoderFPS = cfg.encoderFPS
 						DataManager.model.constantFps = cfg.fullFPS
 					}
 					if !self.didSetResolution {
 						self.didSetResolution = true
+						appNote("[picture] computer type %d", videoConfig?.hostOS ?? -1)
 						if DataManager.model.hostDefaultBitrate == 0 {
 							DataManager.model.hostDefaultBitrate = DataManager.model.bitrate
 						}
-						DataManager.model.resolutionX = SettingsHandler.resolution.width
-						DataManager.model.resolutionY = SettingsHandler.resolution.height
 						DataManager.model.constantFps = SettingsHandler.constantFps
 						if SettingsHandler.bitrate > 0 {
 							DataManager.model.bitrate = SettingsHandler.bitrate
@@ -669,16 +666,17 @@ class ParsecSDKBridge: ParsecService {
 	func applyConfig() {
 		// The same size as in connect() and updateHostVideoConfig(). A 0 here asks the host to keep its
 		// own resolution, right after connect() asked it to change.
+		let size = BestMatch.asked
 		var parsecClientCfg = ParsecClientConfig()
 
 		parsecClientCfg.video.0.decoderIndex = 1
-		parsecClientCfg.video.0.resolutionX = Int32(SettingsHandler.resolution.width)
-		parsecClientCfg.video.0.resolutionY = Int32(SettingsHandler.resolution.height)
+		parsecClientCfg.video.0.resolutionX = Int32(size.width)
+		parsecClientCfg.video.0.resolutionY = Int32(size.height)
 		parsecClientCfg.video.0.decoderH265 = SettingsHandler.decoder == .h265
 
 		parsecClientCfg.video.1.decoderIndex = 1
-		parsecClientCfg.video.1.resolutionX = Int32(SettingsHandler.resolution.width)
-		parsecClientCfg.video.1.resolutionY = Int32(SettingsHandler.resolution.height)
+		parsecClientCfg.video.1.resolutionX = Int32(size.width)
+		parsecClientCfg.video.1.resolutionY = Int32(size.height)
 		parsecClientCfg.video.1.decoderH265 = SettingsHandler.decoder == .h265
 
 		parsecClientCfg.mediaContainer = mediaContainer
@@ -976,17 +974,18 @@ class ParsecSDKBridge: ParsecService {
 	}
 
 	func updateHostVideoConfig() {
+		let size = BestMatch.asked
 		var videoConfig = ParsecUserDataVideoConfig()
-		videoConfig.video[0].resolutionX = DataManager.model.resolutionX
-		videoConfig.video[0].resolutionY = DataManager.model.resolutionY
+		videoConfig.video[0].resolutionX = size.width
+		videoConfig.video[0].resolutionY = size.height
 		videoConfig.video[0].encoderMaxBitrate = DataManager.model.bitrate
 		videoConfig.video[0].encoderFPS = SettingsHandler.frameRate
 		videoConfig.video[0].fullFPS = DataManager.model.constantFps
 		videoConfig.video[0].output = DataManager.model.output
 		let encoder = JSONEncoder()
 		let data = try! encoder.encode(videoConfig)
-		appNote("[picture] asked for %@ at %d fps", DataManager.model.resolutionX == 0 ? "the computer's own size" : "\(DataManager.model.resolutionX)x\(DataManager.model.resolutionY)", SettingsHandler.frameRate)
+		appNote("[picture] asked for %@ at %d fps", size == .unchanged ? "the computer's own size" : "\(size.width)x\(size.height)", SettingsHandler.frameRate)
 		CParsec.sendUserData(type: .setVideoConfig, message: data)
-		BestMatch.checkSoon()
+		BestMatch.requested()
 	}
 }

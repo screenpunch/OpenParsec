@@ -11,7 +11,9 @@ struct SettingsView: View {
 			Form {
 				Group {
 					Section {
-						ChoiceRow("Resolution", selection: $settings.resolution, options: ParsecResolution.resolutions.map { ($0.title, $0) })
+						ChoiceRow("Resolution",
+							selection: Binding(get: { BestMatch.shown(anywhere: !overStream) }, set: { settings.resolution = $0 }),
+							options: BestMatch.offered(anywhere: !overStream).map { ($0.title, $0) })
 						ChoiceRow("Bitrate", selection: $settings.bitrate, options: ParsecResolution.bitrateOptions)
 						ChoiceRow("Frame Rate", selection: $settings.preferredFramesPerSecond, options: frameRates.map { ("\($0) FPS", $0) })
 						ChoiceRow("Scaling", selection: $settings.videoScaling, options: [
@@ -21,7 +23,7 @@ struct SettingsView: View {
 					} header: {
 						Text("Picture")
 					} footer: {
-						Text("Best match gives a Windows PC a common size that suits this screen. Parsec can't change a Mac's resolution.")
+						Text("Best match gives a Windows PC a common size that suits this screen. Sizes your computer can't use are hidden. Parsec can't change a Mac's resolution.")
 					}
 					Section("Controls") {
 						page("Touch & Pointer", "hand.point.up.left", value: settings.cursorMode == .direct ? "Direct" : "Touchpad") { PointerSettings() }

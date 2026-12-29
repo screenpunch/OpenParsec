@@ -368,7 +368,6 @@
 "Pinch Zoom" = "핀치 줌";
 "Queue" = "대기열";
 "No picture from the computer\nIts screen may be off. Tap to try to wake it." = "컴퓨터에서 화면이 오지 않습니다.\n화면이 꺼져 있을 수 있습니다. 탭하여 깨워 보세요.";
-"Your computer is using %@ × %@\nIts display may not support %@ × %@" = "컴퓨터가 %@ × %@ 해상도를 사용 중입니다.\n디스플레이가 %@ × %@ 해상도를 지원하지 않을 수 있습니다.";
 "The computer has no screen to show" = "컴퓨터에 표시할 화면이 없습니다.";
 "Its monitor may be off. Turn it on, or turn on Fallback to Virtual Display in the Host settings of Parsec on the computer." = "모니터가 꺼져 있을 수 있습니다. 모니터를 켜거나 컴퓨터의 Parsec 호스트 설정에서 Fallback to Virtual Display를 켜세요.";
 
@@ -416,5 +415,8 @@
 "Without the buttons, tap with three fingers for the keyboard. Turn on Menu Edge Swipe to reach the menu." = "버튼을 숨긴 경우 세 손가락으로 탭하여 키보드를 엽니다. 메뉴를 열려면 가장자리 스와이프를 켜세요.";
 "Your computer keeps sending frames when nothing on screen changes. Uses more data." = "화면에 변화가 없어도 컴퓨터가 계속 프레임을 전송합니다. 데이터를 더 많이 사용합니다.";
 "Best match" = "자동 맞춤";
-"Best match gives a Windows PC a common size that suits this screen. Parsec can't change a Mac's resolution." = "자동 맞춤은 Windows PC의 해상도를 이 화면에 알맞은 일반적인 크기로 바꿉니다. Mac의 해상도는 Parsec에서 바꿀 수 없습니다.";
+"%@ didn't work with this computer\nThe resolution is now %@" = "이 컴퓨터에서는 %@이(가) 작동하지 않습니다\n현재 해상도: %@";
+"This device can't show the computer's picture" = "이 기기에서 컴퓨터 화면을 표시할 수 없습니다";
+"If the computer's own screen is blank too, restart it. If not, try the other codec in Settings → Video Decoding." = "컴퓨터 화면도 꺼져 있으면 컴퓨터를 다시 시작하세요. 그렇지 않으면 설정 → 비디오 디코딩에서 다른 코덱을 사용해 보세요.";
+"Best match gives a Windows PC a common size that suits this screen. Sizes your computer can't use are hidden. Parsec can't change a Mac's resolution." = "자동 맞춤은 Windows PC의 해상도를 이 화면에 알맞은 일반적인 크기로 바꿉니다. 컴퓨터에서 쓸 수 없는 크기는 표시되지 않습니다. Mac의 해상도는 Parsec에서 바꿀 수 없습니다.";
 "Parsec can't change this computer's resolution\nThat's normal for a Mac" = "Parsec에서 이 컴퓨터의 해상도를 바꿀 수 없습니다\nMac에서는 정상입니다";
