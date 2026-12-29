@@ -142,6 +142,17 @@ extension View {
 		})
 	}
 
+	// An iPad window has its close and resize controls over the top left corner. Toolbars make room for them, other
+	// views have to ask. This changes nothing in full screen or on an iPhone.
+	@ViewBuilder
+	func clearOfWindowControls(_ edge: Edge.Set, sizeToFit: Bool = false) -> some View {
+		#if compiler(>=6.2)
+		if #available(iOS 26, *) { containerCornerOffset(edge, sizeToFit: sizeToFit) } else { self }
+		#else
+		self
+		#endif
+	}
+
 	// Toolbar content can't contain an `if` before iOS 16, so these choose between whole toolbars.
 
 	// Closes a sheet whose changes apply right away, so there is nothing to confirm.

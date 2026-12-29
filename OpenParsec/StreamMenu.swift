@@ -188,9 +188,9 @@ extension ParsecView {
 			}
 			GlassGroup {
 				if showMenu {
-					menuPanel.transition(.passthroughRemoval())
+					menuPanel.clearOfWindowControls(.top).transition(.passthroughRemoval())
 				} else if !showSettings && (!hideOverlay || !hideKeyboardButton) {
-					floatingButtons.transition(.passthroughRemoval())
+					floatingButtons.clearOfWindowControls(.leading).transition(.passthroughRemoval())
 				}
 			}
 		}

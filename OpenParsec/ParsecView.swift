@@ -43,6 +43,7 @@ struct ParsecStatusBar: View {
 				.padding(.leading, SettingsHandler.koreanKeyboard ? 176 : 128)
 				.padding([.top, .trailing], 12)
 				.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+				.clearOfWindowControls(.leading, sizeToFit: true)
 				.allowsHitTesting(false)
 				.zIndex(1)
 		}
