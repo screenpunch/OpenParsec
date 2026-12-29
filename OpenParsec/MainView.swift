@@ -529,6 +529,7 @@ struct MainView: View {
 		removeFromKeychain(key: GLBDataModel.shared.SessionKeyChainKey)
 		NetworkHandler.clinfo = nil
 		ParsecBackgroundManager.shared.disableAutoReconnect()
+		BestMatch.forgetAll()
 		if let c = controller {
 			c.setView(.login)
 		}

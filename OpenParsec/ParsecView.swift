@@ -562,6 +562,13 @@ struct ParsecView: View {
 			}
 		}
 
+		BestMatch.onKeptOwnSize = { size in
+			withAnimation { hint.wrappedValue = localizedFormat("Your computer kept its own size, %@ × %@", String(size.width), String(size.height)) }
+			DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
+				withAnimation { hint.wrappedValue = nil }
+			}
+		}
+
 		parsecViewController.onPointerNotCaptured = {
 			withAnimation { hint.wrappedValue = localizedString("The mouse is not captured\nUse the app full screen, with no app in Slide Over") }
 			DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
@@ -598,6 +605,7 @@ struct ParsecView: View {
 
 		var hostConfigChanged = false
 		if SettingsHandler.resolution != resolutionAtOpen {
+			if SettingsHandler.resolution == .best { BestMatch.startOver() }
 			DataManager.model.resolutionX = SettingsHandler.resolution.width
 			DataManager.model.resolutionY = SettingsHandler.resolution.height
 			CParsec.applyConfig()
@@ -702,7 +710,8 @@ struct ParsecView: View {
 	}
 
 	func changeResolution(res: ParsecResolution) {
-        SettingsHandler.resolution = res
+		SettingsHandler.resolution = res
+		if res == .best { BestMatch.startOver() }
 		DispatchQueue.main.async {
 			DataManager.model.resolutionX = res.width
 			DataManager.model.resolutionY = res.height
@@ -717,7 +726,7 @@ struct ParsecView: View {
 		let asked = SettingsHandler.resolution
 		resolutionChecks += 1
 		let check = resolutionChecks
-		guard asked != .host else { return }
+		guard asked != .host, asked != .best else { return }
 		DispatchQueue.main.asyncAfter(deadline: .now() + 5) {
 			var pcs = ParsecClientStatus()
 			guard check == resolutionChecks, !isReconnecting, CParsec.getStatusEx(&pcs) == PARSEC_OK else { return }

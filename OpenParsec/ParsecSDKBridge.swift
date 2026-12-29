@@ -346,6 +346,7 @@ class ParsecSDKBridge: ParsecService {
 
 	func connect(_ peerID: String) -> ParsecStatus {
 		CParsec.pictureArrived = false
+		BestMatch.start(peerID)
 		SoundCheck.restart()
 		var decoders = [ParsecDecoder](repeating: ParsecDecoder(), count: 8)
 		let count = Int(ParsecGetDecoders(&decoders, UInt32(decoders.count)))
@@ -986,5 +987,6 @@ class ParsecSDKBridge: ParsecService {
 		let data = try! encoder.encode(videoConfig)
 		appNote("[picture] asked for %@ at %d fps", DataManager.model.resolutionX == 0 ? "the computer's own size" : "\(DataManager.model.resolutionX)x\(DataManager.model.resolutionY)", SettingsHandler.frameRate)
 		CParsec.sendUserData(type: .setVideoConfig, message: data)
+		BestMatch.checkSoon()
 	}
 }

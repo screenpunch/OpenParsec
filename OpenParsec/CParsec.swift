@@ -4,6 +4,7 @@ import CoreGraphics
 import GLKit
 
 enum ParsecResolution: String, CaseIterable, Hashable {
+	case best = "Best Match"
 	case host = "Host Resolution"
 	case client = "Client Resolution"
 	case r3840x2160_16_9 = "3840x2160 (16:9)"
@@ -33,6 +34,8 @@ enum ParsecResolution: String, CaseIterable, Hashable {
 
 	var width: Int {
 		switch self {
+		case .best:
+			return BestMatch.size.width
 		case .host:
 			return 0
 		case .client:
@@ -72,6 +75,8 @@ enum ParsecResolution: String, CaseIterable, Hashable {
 
 	var height: Int {
 		switch self {
+		case .best:
+			return BestMatch.size.height
 		case .host:
 			return 0
 		case .client:
@@ -112,6 +117,7 @@ enum ParsecResolution: String, CaseIterable, Hashable {
 	// rawValue is what gets saved, so the labels are kept apart from it.
 	var title: String {
 		switch self {
+		case .best: return "Best match"
 		case .host: return "Computer's own"
 		case .client: return localizedFormat("This iPad (%@ × %@)", String(width), String(height))
 		default: return rawValue.replacingOccurrences(of: "x", with: " × ")

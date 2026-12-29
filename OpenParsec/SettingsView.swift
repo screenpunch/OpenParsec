@@ -21,7 +21,7 @@ struct SettingsView: View {
 					} header: {
 						Text("Picture")
 					} footer: {
-						Text("Your computer's display has to support the resolution and frame rate you pick.")
+						Text("Best match asks your computer for a common size that suits this screen. Your computer's display has to support the size and frame rate, and a Mac always keeps its own size.")
 					}
 					Section("Controls") {
 						page("Touch & Pointer", "hand.point.up.left", value: settings.cursorMode == .direct ? "Direct" : "Touchpad") { PointerSettings() }
