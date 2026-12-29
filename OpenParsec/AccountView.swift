@@ -33,7 +33,7 @@ struct AccountView: View {
 			}
 			.navigationTitle("Account")
 			.navigationBarTitleDisplayMode(.inline)
-			.toolbar { CloseToolbarItem { dismiss() } }
+			.closeButton { dismiss() }
 		}
 	}
 }

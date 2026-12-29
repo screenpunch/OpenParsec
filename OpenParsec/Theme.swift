@@ -68,23 +68,6 @@ struct Navigation<Content: View>: View {
 	}
 }
 
-// Closes a sheet whose changes apply right away, so there is nothing to confirm.
-struct CloseToolbarItem: ToolbarContent {
-	let close: () -> Void
-
-	var body: some ToolbarContent {
-		#if compiler(>=6.2)
-		if #available(iOS 26, *) {
-			ToolbarItem(placement: .cancellationAction) { Button(role: .close, action: close) }
-		} else {
-			ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
-		}
-		#else
-		ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) }
-		#endif
-	}
-}
-
 // Lets the glass shapes inside turn into each other.
 struct GlassGroup<Content: View>: View {
 	@ViewBuilder let content: Content
@@ -129,6 +112,42 @@ extension View {
 				.onAppear { action(proxy.size.height) }
 				.onChange(of: proxy.size.height, perform: action)
 		})
+	}
+
+	// Toolbar content can't contain an `if` before iOS 16, so these two choose between whole toolbars.
+
+	// Closes a sheet whose changes apply right away, so there is nothing to confirm.
+	@ViewBuilder
+	func closeButton(_ close: @escaping () -> Void) -> some View {
+		#if compiler(>=6.2)
+		if #available(iOS 26, *) {
+			toolbar { ToolbarItem(placement: .cancellationAction) { Button(role: .close, action: close) } }
+		} else {
+			toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
+		}
+		#else
+		toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done", action: close) } }
+		#endif
+	}
+
+	// Two sets of buttons at the trailing edge, each on its own glass.
+	@ViewBuilder
+	func trailingToolbar<First: View, Second: View>(@ViewBuilder first: () -> First, @ViewBuilder second: () -> Second) -> some View {
+		let first = ToolbarItemGroup(placement: .topBarTrailing, content: first)
+		let second = ToolbarItemGroup(placement: .topBarTrailing, content: second)
+		#if compiler(>=6.2)
+		if #available(iOS 26, *) {
+			toolbar {
+				first
+				ToolbarSpacer(.fixed, placement: .topBarTrailing)
+				second
+			}
+		} else {
+			toolbar { first; second }
+		}
+		#else
+		toolbar { first; second }
+		#endif
 	}
 
 	// The main action on a screen. Its label should fill the width.

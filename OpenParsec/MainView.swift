@@ -105,20 +105,14 @@ struct MainView: View {
 				refreshHosts()
 				while isRefreshing { try? await Task.sleep(nanoseconds: 100_000_000) }
 			}
-			.toolbar {
-				ToolbarItem(placement: .topBarTrailing) {
-					Button("Refresh", systemImage: "arrow.clockwise", action: refreshHosts)
-						.disabled(isRefreshing)
-						.keyboardShortcut("r")
-				}
-				#if compiler(>=6.2)
-				if #available(iOS 26, *) { ToolbarSpacer(.fixed, placement: .topBarTrailing) }
-				#endif
-				ToolbarItemGroup(placement: .topBarTrailing) {
-					Button("Account", systemImage: "person.crop.circle") { inAccount = true }
-					Button("Settings", systemImage: "gearshape") { inSettings = true }
-						.keyboardShortcut(",")
-				}
+			.trailingToolbar {
+				Button("Refresh", systemImage: "arrow.clockwise", action: refreshHosts)
+					.disabled(isRefreshing)
+					.keyboardShortcut("r")
+			} second: {
+				Button("Account", systemImage: "person.crop.circle") { inAccount = true }
+				Button("Settings", systemImage: "gearshape") { inSettings = true }
+					.keyboardShortcut(",")
 			}
 		}
 		.disabled(isConnecting)
